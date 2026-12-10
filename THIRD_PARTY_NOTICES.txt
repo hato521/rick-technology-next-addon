@@ -1,0 +1,72 @@
+Bundled dependency: MixinExtras Forge 0.4.1
+https://github.com/LlamaLad7/MixinExtras
+
+MIT License
+
+Copyright (c) 2022-present LlamaLad7
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Third-party assets in Rick Technology Addon 1.4.5beta3
+
+Timeless and Classics Zero (TACZ), MCModderAnchor and contributors.
+Commit b482eff8c94a733ac8d0910193fca3893954027c.
+Rhino .357 root/hand keyframes, common muzzle flash, basic bullet tracer mesh/texture.
+Code is GPL-3.0. Upstream art is CC BY-NC-ND 4.0.
+
+SuperbWarfare, Mercurows and contributors.
+Commit 44ec4ace8ec662818a7a9eb5d82513af43bb10db.
+M79 grenade mesh/texture and four launch sounds; M67 explosion textures,
+three explosion sounds and adapted cosmetic particle/shader code.
+Code licenses are retained in COPYING and COPYING.LESSER copies.
+Models, textures and audio remain all rights reserved by their original owners.
+
+The requesting user explicitly confirmed on 2026-10-15 that they hold the
+required permissions for reuse, modifications/recoloring and redistribution
+of these assets in this addon. Those permissions do not grant recipients
+unrestricted rights to relicense or redistribute the original art separately.
+
+MiningGadgets, Direwolf20 and contributors.
+Commit 5c601ead60fd2d68a6b8e4fbe66fee1c972b54fa.
+Three beam textures and adapted layered laser rendering under the MIT License.
+
+Exact upstream links and adaptation notes are in the related Java source comments.
+The user-provided firing sound is extracted from the supplied AAC audio stream;
+external variants apply low-pass filtering. No third-party gun damage code is used.
+
+Full upstream licenses are bundled under META-INF/licenses.
+
+First-person inspection for the B portal-gun preview
+
+The Glock 17 "inspect" animation is by the Timeless and Classics Zero team and
+its contributors. The portal gun uses the g17, righthand and lefthand channels
+from the default gun pack of TaCZ 1.1.8-hotfix2 for Minecraft 1.20.1.
+The preview uses these visual movements with the project owner's permission
+for this adaptation. Upstream art is licensed CC BY-NC-ND 4.0.
+https://github.com/MCModderAnchor/TACZ/blob/b482eff8c94a733ac8d0910193fca3893954027c/src/main/resources/assets/tacz/custom/tacz_default_gun/assets/tacz/animations/glock_17.animation.json
+https://creativecommons.org/licenses/by-nc-nd/4.0/
+This preview uses the first 5.30 seconds at the original timing, followed by an
+addon-authored return to the active hand pose. The native portal-gun shell,
+screen, core and Minecraft skin arms use the model-specific grips.
+
+SimpleBedrockModel, MCModderAnchor and contributors.
+Tag 2.5.7, commit 8eae58bff28fb977e5151c55dd17df22d760a6ed.
+Adapted Bedrock coordinate conversion and face UV/vertex ordering in ProjectileMesh.
+Licensed under LGPL-3.0; license retained as SimpleBedrockModel.txt.

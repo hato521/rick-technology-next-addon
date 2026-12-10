@@ -1,0 +1,25 @@
+# Rick Technology Next Addon
+
+[简体中文](README.zh-CN.md) · [Downloads](../../releases) · [Required base mod](https://github.com/hato521/rick-technology-next)
+
+**Open a portal to a friend, escape in free fall, or take your upgraded Portal Gun to the Citadel of Ricks.**
+
+This is the companion add-on maintained for [Rick Technology Next](https://github.com/hato521/rick-technology-next), an independent fork of [Rick Technology by zzydd](https://github.com/zzydd/Rick-Technology-Mod). It requires the Next base build.
+
+## Features
+
+- **Portal to bound mobs and players.** Sneak-right-click to bind a target. Select it in Portal Gun Control so your next shot uses its current location.
+- **Recover the cost of unused portals.** Eligible energy or Portal Fluid charges are refunded when a charged portal closes without anything passing through.
+- **Adjust exits obstructed by terrain.** Coordinate-based shots can check higher positions to reduce exits opening in solid terrain.
+- **Keep an emergency escape ready.** Pin a waypoint and open a portal with a hotkey. In a qualifying free fall, aim straight down to place the entrance in your path.
+- **Use a ping as a portal destination.** With [Ping Wheel 1.12.1 for Forge 1.20.1](https://modrinth.com/mod/ping-wheel/version/OIvI752z) installed, ping a block or entity and fire a normal portal within the configured time. The default is three seconds.
+- **Customize your Portal Gun.** Equip modules for automatic refills, Void Phase, parallel-universe travel and dice-based Portal Fluid refunds and bonuses.
+- **Visit the Citadel of Ricks.** Use Rick's green gun or Evil Morty's yellow gun to visit its dedicated dimension and trade with resident Ricks.
+
+## Installation
+
+Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install [Rick Technology Next 1.0.3](https://github.com/hato521/rick-technology-next/releases) and add-on 1.5.3 on both the client and any dedicated server. For optional ping targeting, install **Ping-Wheel-1.12.1-forge-1.20.1.jar** on both sides.
+
+The GitHub build omits Citadel resident and Rick Prime voice recordings. Other game sound effects and dialogue timing are retained.
+
+[License](LICENSE) · [Third-party credits](THIRD_PARTY_NOTICES.txt)

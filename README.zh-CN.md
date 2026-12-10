@@ -1,0 +1,19 @@
+# Rick Technology Next 主附属
+
+[English](README.md) · [下载](../../releases) · [所需本体](https://github.com/hato521/rick-technology-next)
+
+这是为 [Rick Technology Next](https://github.com/hato521/rick-technology-next) 维护的主附属。Next 是 zzydd 原作 Rick Technology 的非官方分叉。
+
+- 绑定生物或玩家，选中后用下一次开门前往其当前位置。
+- 已实际收费的传送门在两端均未发生穿越时关闭，可退回符合条件的电量或传送液。
+- 普通坐标开门时，出口遇到地形可尝试更高位置，减少卡墙。
+- 置顶路径点，按快捷键打开紧急门。满足条件的自由落体中可朝正下方开门自救。
+- 安装 [Ping Wheel 1.12.1 Forge 1.20.1](https://modrinth.com/mod/ping-wheel/version/OIvI752z) 后，标点能用作下一次正常开门的目的地，默认有效 3 秒。
+- 用补液、虚空相位、跨维锚定、骰子等升级模块拓展玩法。
+- 用绿枪或黄枪访问维度瑞城，探索穹顶并和居民交易。
+
+Minecraft Java 1.20.1、Forge 47.4.x、Java 17。客户端与专用服均安装本体 Next 1.0.3 和主附属 1.5.3。标点联动可选，联机双方使用 **Ping-Wheel-1.12.1-forge-1.20.1.jar**。
+
+GitHub 版移除瑞城居民与 Rick Prime 的录音，保留其他游戏音效和对话时序。
+
+[许可证](LICENSE) · [第三方署名](THIRD_PARTY_NOTICES.txt)
