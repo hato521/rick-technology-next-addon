@@ -1,5 +1,11 @@
 # Rick Technology Next 主附属
 
+[查看主附属更新日志（原文）](瑞克科技附属—更新日志.txt)
+
+**2026 年 12 月 14 日 · 1.5.3 同版更新**　新增跨维研究和快捷选址轮盘，修复穿戴旅行者背包或携带大堆叠物品时的返程衰变问题。
+
+安装时请以当前版本为准。日志开头的 1.0.2 是旧版要求，本版必须搭配 12 月 14 日更新的 Next 本体 1.0.3。客户端和服务端请同步更新，BTC 0.0.2beta7 为可选联动。
+
 [English](README.md) · [下载](../../releases) · [所需本体](https://github.com/hato521/rick-technology-next)
 
 这是为 [Rick Technology Next](https://github.com/hato521/rick-technology-next) 维护的主附属。Next 是 zzydd 原作 Rick Technology 的非官方分叉。
