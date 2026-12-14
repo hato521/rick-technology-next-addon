@@ -1,5 +1,9 @@
 # Rick Technology Next Addon
 
+**December 14, 2026 · 1.5.3** — Choose a saved destination from the quick wheel, or use cross-dimensional research to unlock upgrades. New parallel worlds center their border on the first portal destination. Return trips now handle equipped Traveler’s Backpacks and large item stacks.
+
+Use matching December 14 builds on the client and server. The add-on requires Next 1.0.3. BTC 0.0.2beta7 is optional.
+
 [简体中文](README.zh-CN.md) · [Downloads](../../releases) · [Required base mod](https://github.com/hato521/rick-technology-next)
 
 **Open a portal to a friend, escape in free fall, or take your upgraded Portal Gun to the Citadel of Ricks.**
