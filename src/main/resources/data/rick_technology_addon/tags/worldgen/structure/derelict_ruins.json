@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "rick_technology_addon:derelict_laboratory",
+    "rick_technology_addon:derelict_greenhouse",
+    "rick_technology_addon:derelict_archive"
+  ]
+}

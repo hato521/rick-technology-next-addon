@@ -24,6 +24,18 @@ GitHub 版移除瑞城居民与 Rick Prime 的录音，保留其他游戏音效�
 
 [许可证](LICENSE) · [第三方署名](THIRD_PARTY_NOTICES.txt)
 
+## 从源码构建
+
+[源码目录](src/main) 对应公开无语音版 1.5.3，依赖[分叉本体 1.0.3](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.3)。86 个瑞城居民语音事件和 11 个 Rick Prime 语音事件保留原有时序，共用静音音轨。
+
+准备 JDK 17、Python 3.10 以上版本、配套本体 JAR 及 Forge 47.4.27 专服。在本仓库运行以下命令，将两个 JAR 路径换成实际路径。
+
+```sh
+python -X utf8 build.py --base /path/to/next-1.0.3.jar --forge-runtime /path/to/forge-1.20.1-47.4.27-server.jar
+```
+
+脚本按 `dependencies.lock.json` 准备依赖，输出到 `dist/`。专服 JAR 请选用安装目录 `libraries/net/minecraftforge/forge/` 下的 Forge 补丁版本。BTC 和 Ping Wheel 为可选联动。
+
 ## Bug 反馈
 
 请通过[邮件联系 yufeif765@gmail.com](mailto:yufeif765@gmail.com)，或在国内版[哔哩哔哩发送私信](https://bili2233.cn/B6XkjNz)。

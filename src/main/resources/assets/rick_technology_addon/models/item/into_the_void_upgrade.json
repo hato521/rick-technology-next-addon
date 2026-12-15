@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rick_technology_addon:item/into_the_void_upgrade"
+  }
+}

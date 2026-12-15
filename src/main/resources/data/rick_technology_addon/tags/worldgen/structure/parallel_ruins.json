@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "rick_technology_addon:war_trench",
+    "rick_technology_addon:war_artillery",
+    "rick_technology_addon:war_outpost",
+    "rick_technology_addon:derelict_laboratory",
+    "rick_technology_addon:derelict_greenhouse",
+    "rick_technology_addon:derelict_archive",
+    "rick_technology_addon:grave_hedge_cross",
+    "rick_technology_addon:grave_stone_bed",
+    "rick_technology_addon:grave_memorial",
+    "#rick_technology_addon:nether_ruins"
+  ]
+}

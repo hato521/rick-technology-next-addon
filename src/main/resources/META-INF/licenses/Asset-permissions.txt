@@ -1,0 +1,31 @@
+Third-party assets in Rick Technology Addon 1.4.5beta3
+
+Timeless and Classics Zero (TACZ), MCModderAnchor and contributors.
+Commit b482eff8c94a733ac8d0910193fca3893954027c.
+Rhino .357 root/hand keyframes, common muzzle flash, basic bullet tracer mesh/texture.
+Code is GPL-3.0. Upstream art is CC BY-NC-ND 4.0.
+
+SuperbWarfare, Mercurows and contributors.
+Commit 44ec4ace8ec662818a7a9eb5d82513af43bb10db.
+M79 grenade mesh/texture and four launch sounds; M67 explosion textures,
+three explosion sounds and adapted cosmetic particle/shader code.
+Code licenses are retained in COPYING and COPYING.LESSER copies.
+Models, textures and audio remain all rights reserved by their original owners.
+
+The requesting user explicitly confirmed on 2026-10-15 that they hold the
+required permissions for reuse, modifications/recoloring and redistribution
+of these assets in this addon. Those permissions do not grant recipients
+unrestricted rights to relicense or redistribute the original art separately.
+
+MiningGadgets, Direwolf20 and contributors.
+Commit 5c601ead60fd2d68a6b8e4fbe66fee1c972b54fa.
+Three beam textures and adapted layered laser rendering under the MIT License.
+
+Exact upstream links and adaptation notes are in the related Java source comments.
+The user-provided firing sound is extracted from the supplied AAC audio stream;
+external variants apply low-pass filtering. No third-party gun damage code is used.
+
+SimpleBedrockModel, MCModderAnchor and contributors.
+Tag 2.5.7, commit 8eae58bff28fb977e5151c55dd17df22d760a6ed.
+Adapted Bedrock coordinate conversion and face UV/vertex ordering in ProjectileMesh.
+Licensed under LGPL-3.0; license retained as SimpleBedrockModel.txt.

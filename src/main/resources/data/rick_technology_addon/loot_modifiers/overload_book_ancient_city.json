@@ -1,0 +1,10 @@
+{
+  "type": "rick_technology_addon:overload_book",
+  "conditions": [
+    {
+      "condition": "forge:loot_table_id",
+      "loot_table_id": "minecraft:chests/ancient_city"
+    }
+  ],
+  "chance": 0.02
+}

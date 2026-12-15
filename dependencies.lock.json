@@ -1,0 +1,849 @@
+{
+  "schema": 1,
+  "minecraft": "1.20.1",
+  "forge": "47.4.0",
+  "artifacts": [
+    {
+      "id": "dep:JarJarFileSystems-0.3.19",
+      "filename": "JarJarFileSystems-0.3.19.jar",
+      "scope": "dependency",
+      "sha256": "beaa1875dd433f2dd152395c3e3c52ef2bb99f20b74860a07d70f7c4626e56d4",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/JarJarFileSystems/0.3.19/JarJarFileSystems-0.3.19.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/JarJarFileSystems/0.3.19/JarJarFileSystems-0.3.19.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/JarJarFileSystems/0.3.19/JarJarFileSystems-0.3.19.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/JarJarFileSystems/0.3.19/JarJarFileSystems-0.3.19.jar"
+      ]
+    },
+    {
+      "id": "dep:JarJarMetadata-0.3.19",
+      "filename": "JarJarMetadata-0.3.19.jar",
+      "scope": "dependency",
+      "sha256": "6141c710b5b7b673bd544740a31339f0754d7a794cc46b952b7ef7897b7ce265",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/JarJarMetadata/0.3.19/JarJarMetadata-0.3.19.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/JarJarMetadata/0.3.19/JarJarMetadata-0.3.19.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/JarJarMetadata/0.3.19/JarJarMetadata-0.3.19.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/JarJarMetadata/0.3.19/JarJarMetadata-0.3.19.jar"
+      ]
+    },
+    {
+      "id": "dep:JarJarSelector-0.3.19",
+      "filename": "JarJarSelector-0.3.19.jar",
+      "scope": "dependency",
+      "sha256": "f7acfbafc9a715ee7d7ce2d539815b3ebccebc5064e0a7252c4a6a1c71d1e740",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/JarJarSelector/0.3.19/JarJarSelector-0.3.19.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/JarJarSelector/0.3.19/JarJarSelector-0.3.19.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/JarJarSelector/0.3.19/JarJarSelector-0.3.19.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/JarJarSelector/0.3.19/JarJarSelector-0.3.19.jar"
+      ]
+    },
+    {
+      "id": "dep:accesstransformers-8.0.4",
+      "filename": "accesstransformers-8.0.4.jar",
+      "scope": "dependency",
+      "sha256": "3225e2a513f658df686fe8b2ae5b4808525851a2c238ce65e38847cc4ffc6441",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/accesstransformers/8.0.4/accesstransformers-8.0.4.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/accesstransformers/8.0.4/accesstransformers-8.0.4.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/accesstransformers/8.0.4/accesstransformers-8.0.4.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/accesstransformers/8.0.4/accesstransformers-8.0.4.jar"
+      ]
+    },
+    {
+      "id": "dep:antlr4-runtime-4.9.1",
+      "filename": "antlr4-runtime-4.9.1.jar",
+      "scope": "dependency",
+      "sha256": "a80502c3140ae7acfbb1f57847c8eb1c101461a969215ec38c3f1ebdff61ac29",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/antlr/antlr4-runtime/4.9.1/antlr4-runtime-4.9.1.jar",
+        "https://maven.minecraftforge.net/org/antlr/antlr4-runtime/4.9.1/antlr4-runtime-4.9.1.jar",
+        "https://maven.neoforged.net/releases/org/antlr/antlr4-runtime/4.9.1/antlr4-runtime-4.9.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/antlr/antlr4-runtime/4.9.1/antlr4-runtime-4.9.1.jar"
+      ]
+    },
+    {
+      "id": "dep:asm-9.7.1",
+      "filename": "asm-9.7.1.jar",
+      "scope": "dependency",
+      "sha256": "8cadd43ac5eb6d09de05faecca38b917a040bb9139c7edeb4cc81c740b713281",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar",
+        "https://maven.minecraftforge.net/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar",
+        "https://maven.neoforged.net/releases/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar"
+      ]
+    },
+    {
+      "id": "dep:asm-analysis-9.7.1",
+      "filename": "asm-analysis-9.7.1.jar",
+      "scope": "dependency",
+      "sha256": "85b29371884ba31bb76edf22323c2c24e172c3267a67152eba3d1ccc2e041ef2",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar",
+        "https://maven.minecraftforge.net/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar",
+        "https://maven.neoforged.net/releases/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar"
+      ]
+    },
+    {
+      "id": "dep:asm-commons-9.7.1",
+      "filename": "asm-commons-9.7.1.jar",
+      "scope": "dependency",
+      "sha256": "9a579b54d292ad9be171d4313fd4739c635592c2b5ac3a459bbd1049cddec6a0",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar",
+        "https://maven.minecraftforge.net/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar",
+        "https://maven.neoforged.net/releases/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar"
+      ]
+    },
+    {
+      "id": "dep:asm-tree-9.7.1",
+      "filename": "asm-tree-9.7.1.jar",
+      "scope": "dependency",
+      "sha256": "9929881f59eb6b840e86d54570c77b59ce721d104e6dfd7a40978991c2d3b41f",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar",
+        "https://maven.minecraftforge.net/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar",
+        "https://maven.neoforged.net/releases/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar"
+      ]
+    },
+    {
+      "id": "dep:asm-util-9.7.1",
+      "filename": "asm-util-9.7.1.jar",
+      "scope": "dependency",
+      "sha256": "f885be71b5c90556f5f1ad1c4f9276b29b96057c497d46666fe4ddbec3cb43c6",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar",
+        "https://maven.minecraftforge.net/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar",
+        "https://maven.neoforged.net/releases/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar"
+      ]
+    },
+    {
+      "id": "dep:authlib-4.0.43",
+      "filename": "authlib-4.0.43.jar",
+      "scope": "dependency",
+      "sha256": "697043d19e0b84b04f011dbec1bec3d80c04d8c468e7e4c6b221c0183bc1c0ef",
+      "urls": [
+        "https://libraries.minecraft.net/com/mojang/authlib/4.0.43/authlib-4.0.43.jar"
+      ]
+    },
+    {
+      "id": "dep:blocklist-1.0.10",
+      "filename": "blocklist-1.0.10.jar",
+      "scope": "dependency",
+      "sha256": "830bfd639c8db49236bbd8e45d3a2b8c96c56ff654a10118654958a6235d4c44",
+      "urls": [
+        "https://libraries.minecraft.net/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar"
+      ]
+    },
+    {
+      "id": "dep:bootstraplauncher-1.1.2",
+      "filename": "bootstraplauncher-1.1.2.jar",
+      "scope": "dependency",
+      "sha256": "853b61fd165caf4103b5b969afbc5b2b037abc310ed644518cd967b50d5189a4",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/cpw/mods/bootstraplauncher/1.1.2/bootstraplauncher-1.1.2.jar",
+        "https://maven.minecraftforge.net/cpw/mods/bootstraplauncher/1.1.2/bootstraplauncher-1.1.2.jar",
+        "https://maven.neoforged.net/releases/cpw/mods/bootstraplauncher/1.1.2/bootstraplauncher-1.1.2.jar",
+        "https://bmclapi2.bangbang93.com/maven/cpw/mods/bootstraplauncher/1.1.2/bootstraplauncher-1.1.2.jar"
+      ]
+    },
+    {
+      "id": "dep:brigadier-1.1.8",
+      "filename": "brigadier-1.1.8.jar",
+      "scope": "dependency",
+      "sha256": "cf65afa612fffbe4dc976115dac0312f48b9c84b3ddaf58bec8018a9454440d7",
+      "urls": [
+        "https://libraries.minecraft.net/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar"
+      ]
+    },
+    {
+      "id": "dep:commons-codec-1.15",
+      "filename": "commons-codec-1.15.jar",
+      "scope": "dependency",
+      "sha256": "b3e9f6d63a790109bf0d056611fbed1cf69055826defeb9894a71369d246ed63",
+      "urls": [
+        "https://libraries.minecraft.net/commons-codec/commons-codec/1.15/commons-codec-1.15.jar"
+      ]
+    },
+    {
+      "id": "dep:commons-compress-1.21",
+      "filename": "commons-compress-1.21.jar",
+      "scope": "dependency",
+      "sha256": "6aecfd5459728a595601cfa07258d131972ffc39b492eb48bdd596577a2f244a",
+      "urls": [
+        "https://libraries.minecraft.net/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar"
+      ]
+    },
+    {
+      "id": "dep:commons-io-2.11.0",
+      "filename": "commons-io-2.11.0.jar",
+      "scope": "dependency",
+      "sha256": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908",
+      "urls": [
+        "https://libraries.minecraft.net/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar"
+      ]
+    },
+    {
+      "id": "dep:commons-lang3-3.12.0",
+      "filename": "commons-lang3-3.12.0.jar",
+      "scope": "dependency",
+      "sha256": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e",
+      "urls": [
+        "https://libraries.minecraft.net/org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar"
+      ]
+    },
+    {
+      "id": "dep:commons-logging-1.2",
+      "filename": "commons-logging-1.2.jar",
+      "scope": "dependency",
+      "sha256": "daddea1ea0be0f56978ab3006b8ac92834afeefbd9b7e4e6316fca57df0fa636",
+      "urls": [
+        "https://libraries.minecraft.net/commons-logging/commons-logging/1.2/commons-logging-1.2.jar"
+      ]
+    },
+    {
+      "id": "dep:core-3.6.4",
+      "filename": "core-3.6.4.jar",
+      "scope": "dependency",
+      "sha256": "1bc71c67b54ba9c8e5030b3ddaef7dee16ae43fee6850368f76b0cffef819700",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/com/electronwill/night-config/core/3.6.4/core-3.6.4.jar",
+        "https://maven.minecraftforge.net/com/electronwill/night-config/core/3.6.4/core-3.6.4.jar",
+        "https://maven.neoforged.net/releases/com/electronwill/night-config/core/3.6.4/core-3.6.4.jar",
+        "https://bmclapi2.bangbang93.com/maven/com/electronwill/night-config/core/3.6.4/core-3.6.4.jar"
+      ]
+    },
+    {
+      "id": "dep:coremods-5.2.4",
+      "filename": "coremods-5.2.4.jar",
+      "scope": "dependency",
+      "sha256": "db32dc040af2eea1216a145a3f5fc6bc45d006740fe696da5a9a445006167c9f",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/coremods/5.2.4/coremods-5.2.4.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/coremods/5.2.4/coremods-5.2.4.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/coremods/5.2.4/coremods-5.2.4.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/coremods/5.2.4/coremods-5.2.4.jar"
+      ]
+    },
+    {
+      "id": "dep:datafixerupper-6.0.8",
+      "filename": "datafixerupper-6.0.8.jar",
+      "scope": "dependency",
+      "sha256": "6e38e9fc5404be7e45189aa14ca6058bc85df20d6760a212b6d48e666abf0fef",
+      "urls": [
+        "https://libraries.minecraft.net/com/mojang/datafixerupper/6.0.8/datafixerupper-6.0.8.jar"
+      ]
+    },
+    {
+      "id": "dep:eventbus-6.0.5",
+      "filename": "eventbus-6.0.5.jar",
+      "scope": "dependency",
+      "sha256": "ae8bd4ea6b32509ace6dba904698b52e13d222625488c8291a05ab870e66c1dd",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/eventbus/6.0.5/eventbus-6.0.5.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/eventbus/6.0.5/eventbus-6.0.5.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/eventbus/6.0.5/eventbus-6.0.5.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/eventbus/6.0.5/eventbus-6.0.5.jar"
+      ]
+    },
+    {
+      "id": "dep:failureaccess-1.0.1",
+      "filename": "failureaccess-1.0.1.jar",
+      "scope": "dependency",
+      "sha256": "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26",
+      "urls": [
+        "https://libraries.minecraft.net/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar"
+      ]
+    },
+    {
+      "id": "dep:fastutil-8.5.9",
+      "filename": "fastutil-8.5.9.jar",
+      "scope": "dependency",
+      "sha256": "9578bf2a1700cf20d21746a2ee89e57ba1abbd37fa9feda68ff5e9a28473a7f9",
+      "urls": [
+        "https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar"
+      ]
+    },
+    {
+      "id": "dep:fmlcore-1.20.1-47.4.0",
+      "filename": "fmlcore-1.20.1-47.4.0.jar",
+      "scope": "dependency",
+      "sha256": "483f2d764a3a426f09a51cb37eb552830ffac8132da6bb3afbd7d825e6a34fd2",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/fmlcore/1.20.1-47.4.0/fmlcore-1.20.1-47.4.0.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/fmlcore/1.20.1-47.4.0/fmlcore-1.20.1-47.4.0.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/fmlcore/1.20.1-47.4.0/fmlcore-1.20.1-47.4.0.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/fmlcore/1.20.1-47.4.0/fmlcore-1.20.1-47.4.0.jar"
+      ]
+    },
+    {
+      "id": "dep:fmlearlydisplay-1.20.1-47.4.0",
+      "filename": "fmlearlydisplay-1.20.1-47.4.0.jar",
+      "scope": "dependency",
+      "sha256": "c17f0ec684efd682058c58ec08ec7a0be01cbe120a57135b77bd1359ab5d5fdb",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/fmlearlydisplay/1.20.1-47.4.0/fmlearlydisplay-1.20.1-47.4.0.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/fmlearlydisplay/1.20.1-47.4.0/fmlearlydisplay-1.20.1-47.4.0.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/fmlearlydisplay/1.20.1-47.4.0/fmlearlydisplay-1.20.1-47.4.0.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/fmlearlydisplay/1.20.1-47.4.0/fmlearlydisplay-1.20.1-47.4.0.jar"
+      ]
+    },
+    {
+      "id": "dep:fmlloader-1.20.1-47.4.0",
+      "filename": "fmlloader-1.20.1-47.4.0.jar",
+      "scope": "dependency",
+      "sha256": "d17c218af5c62fa4928019614aa8a5075279f8545efe21325baf46b80f4a5ac9",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/fmlloader/1.20.1-47.4.0/fmlloader-1.20.1-47.4.0.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/fmlloader/1.20.1-47.4.0/fmlloader-1.20.1-47.4.0.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/fmlloader/1.20.1-47.4.0/fmlloader-1.20.1-47.4.0.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/fmlloader/1.20.1-47.4.0/fmlloader-1.20.1-47.4.0.jar"
+      ]
+    },
+    {
+      "id": "dep:forgespi-7.0.1",
+      "filename": "forgespi-7.0.1.jar",
+      "scope": "dependency",
+      "sha256": "2298eaba25d066afd9b329de7f75e7bf78ef47f3045e6ecb0e40428d875e4b84",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/forgespi/7.0.1/forgespi-7.0.1.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/forgespi/7.0.1/forgespi-7.0.1.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/forgespi/7.0.1/forgespi-7.0.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forgespi/7.0.1/forgespi-7.0.1.jar"
+      ]
+    },
+    {
+      "id": "dep:gson-2.10",
+      "filename": "gson-2.10.jar",
+      "scope": "dependency",
+      "sha256": "0cdd163ce3598a20fc04eee71b140b24f6f2a3b35f0a499dbbdd9852e83fbfaf",
+      "urls": [
+        "https://libraries.minecraft.net/com/google/code/gson/gson/2.10/gson-2.10.jar"
+      ]
+    },
+    {
+      "id": "dep:guava-31.1-jre",
+      "filename": "guava-31.1-jre.jar",
+      "scope": "dependency",
+      "sha256": "a42edc9cab792e39fe39bb94f3fca655ed157ff87a8af78e1d6ba5b07c4a00ab",
+      "urls": [
+        "https://libraries.minecraft.net/com/google/guava/guava/31.1-jre/guava-31.1-jre.jar"
+      ]
+    },
+    {
+      "id": "dep:httpclient-4.5.13",
+      "filename": "httpclient-4.5.13.jar",
+      "scope": "dependency",
+      "sha256": "6fe9026a566c6a5001608cf3fc32196641f6c1e5e1986d1037ccdbd5f31ef743",
+      "urls": [
+        "https://libraries.minecraft.net/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar"
+      ]
+    },
+    {
+      "id": "dep:httpcore-4.4.15",
+      "filename": "httpcore-4.4.15.jar",
+      "scope": "dependency",
+      "sha256": "3cbaed088c499a10f96dde58f39dc0e7985171abd88138ca1655a872011bb142",
+      "urls": [
+        "https://libraries.minecraft.net/org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.jar"
+      ]
+    },
+    {
+      "id": "dep:icu4j-71.1",
+      "filename": "icu4j-71.1.jar",
+      "scope": "dependency",
+      "sha256": "91c4f8ebf0ceb489547098fe9d5c09a65eb419caea6ed714867f5280800bcf1a",
+      "urls": [
+        "https://libraries.minecraft.net/com/ibm/icu/icu4j/71.1/icu4j-71.1.jar"
+      ]
+    },
+    {
+      "id": "dep:java-objc-bridge-1.1",
+      "filename": "java-objc-bridge-1.1.jar",
+      "scope": "dependency",
+      "sha256": "77e34a13bccffc6c8b1a0e3ed46ddb0ea7dd56f2104ecdfacaaec9e4054ac332",
+      "urls": [
+        "https://libraries.minecraft.net/ca/weblite/java-objc-bridge/1.1/java-objc-bridge-1.1.jar"
+      ]
+    },
+    {
+      "id": "dep:javafmllanguage-1.20.1-47.4.0",
+      "filename": "javafmllanguage-1.20.1-47.4.0.jar",
+      "scope": "dependency",
+      "sha256": "cad6322ecbbd1018723cb1645094db88a76ff12f4642b56dbd2346d6a025ed3c",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/javafmllanguage/1.20.1-47.4.0/javafmllanguage-1.20.1-47.4.0.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/javafmllanguage/1.20.1-47.4.0/javafmllanguage-1.20.1-47.4.0.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/javafmllanguage/1.20.1-47.4.0/javafmllanguage-1.20.1-47.4.0.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/javafmllanguage/1.20.1-47.4.0/javafmllanguage-1.20.1-47.4.0.jar"
+      ]
+    },
+    {
+      "id": "dep:jline-reader-3.12.1",
+      "filename": "jline-reader-3.12.1.jar",
+      "scope": "dependency",
+      "sha256": "4d1037c7110027ed64816c510fad2afa0a5aa9bbc38fb9f0e772870823fcad2a",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/jline/jline-reader/3.12.1/jline-reader-3.12.1.jar",
+        "https://maven.minecraftforge.net/org/jline/jline-reader/3.12.1/jline-reader-3.12.1.jar",
+        "https://maven.neoforged.net/releases/org/jline/jline-reader/3.12.1/jline-reader-3.12.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/jline/jline-reader/3.12.1/jline-reader-3.12.1.jar"
+      ]
+    },
+    {
+      "id": "dep:jline-terminal-3.12.1",
+      "filename": "jline-terminal-3.12.1.jar",
+      "scope": "dependency",
+      "sha256": "eb6115680f732562f0e8e6777f127dece81e23b25015925f3c4a2a900d48cc9e",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/jline/jline-terminal/3.12.1/jline-terminal-3.12.1.jar",
+        "https://maven.minecraftforge.net/org/jline/jline-terminal/3.12.1/jline-terminal-3.12.1.jar",
+        "https://maven.neoforged.net/releases/org/jline/jline-terminal/3.12.1/jline-terminal-3.12.1.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/jline/jline-terminal/3.12.1/jline-terminal-3.12.1.jar"
+      ]
+    },
+    {
+      "id": "dep:jna-5.12.1",
+      "filename": "jna-5.12.1.jar",
+      "scope": "dependency",
+      "sha256": "91a814ac4f40d60dee91d842e1a8ad874c62197984403d0e3c30d39e55cf53b3",
+      "urls": [
+        "https://libraries.minecraft.net/net/java/dev/jna/jna/5.12.1/jna-5.12.1.jar"
+      ]
+    },
+    {
+      "id": "dep:jna-platform-5.12.1",
+      "filename": "jna-platform-5.12.1.jar",
+      "scope": "dependency",
+      "sha256": "8ce969116cac95bd61b07a8d5e07174b352e63301473caac72c395e3c08488d2",
+      "urls": [
+        "https://libraries.minecraft.net/net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar"
+      ]
+    },
+    {
+      "id": "dep:joml-1.10.5",
+      "filename": "joml-1.10.5.jar",
+      "scope": "dependency",
+      "sha256": "cac9f22f83a7aa33eebda73c16ff5261e3cb4911b6bafcf4c79ea486099d0c9a",
+      "urls": [
+        "https://libraries.minecraft.net/org/joml/joml/1.10.5/joml-1.10.5.jar"
+      ]
+    },
+    {
+      "id": "dep:jopt-simple-5.0.4",
+      "filename": "jopt-simple-5.0.4.jar",
+      "scope": "dependency",
+      "sha256": "df26cc58f235f477db07f753ba5a3ab243ebe5789d9f89ecf68dd62ea9a66c28",
+      "urls": [
+        "https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar"
+      ]
+    },
+    {
+      "id": "dep:log4j-api-2.19.0",
+      "filename": "log4j-api-2.19.0.jar",
+      "scope": "dependency",
+      "sha256": "5ccb24ad9f92e768d0bc456d3061a737951262df803e004d2cad096b75a88d60",
+      "urls": [
+        "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar"
+      ]
+    },
+    {
+      "id": "dep:log4j-core-2.19.0",
+      "filename": "log4j-core-2.19.0.jar",
+      "scope": "dependency",
+      "sha256": "b4a1796fab7bfc36df015c1b4052459147997e8d215a7199d71d05f9e747e4f4",
+      "urls": [
+        "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar"
+      ]
+    },
+    {
+      "id": "dep:log4j-slf4j2-impl-2.19.0",
+      "filename": "log4j-slf4j2-impl-2.19.0.jar",
+      "scope": "dependency",
+      "sha256": "825605eacb2d5605b105c53d4108c18125e0f82f62960d0be583278b9c524f3c",
+      "urls": [
+        "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar"
+      ]
+    },
+    {
+      "id": "dep:logging-1.1.1",
+      "filename": "logging-1.1.1.jar",
+      "scope": "dependency",
+      "sha256": "c1756eaf0685da94142bacc84309bb7ccddf65e004638c3299ab645710b5938c",
+      "urls": [
+        "https://libraries.minecraft.net/com/mojang/logging/1.1.1/logging-1.1.1.jar"
+      ]
+    },
+    {
+      "id": "dep:lowcodelanguage-1.20.1-47.4.0",
+      "filename": "lowcodelanguage-1.20.1-47.4.0.jar",
+      "scope": "dependency",
+      "sha256": "68c9dcef8c53bc5e87ec420ac83296aede9576d463d3576f3a182ec698b71817",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/lowcodelanguage/1.20.1-47.4.0/lowcodelanguage-1.20.1-47.4.0.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/lowcodelanguage/1.20.1-47.4.0/lowcodelanguage-1.20.1-47.4.0.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/lowcodelanguage/1.20.1-47.4.0/lowcodelanguage-1.20.1-47.4.0.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/lowcodelanguage/1.20.1-47.4.0/lowcodelanguage-1.20.1-47.4.0.jar"
+      ]
+    },
+    {
+      "id": "dep:lwjgl-3.3.1",
+      "filename": "lwjgl-3.3.1.jar",
+      "scope": "dependency",
+      "sha256": "cf83f90e32fb973ff5edfca4ef35f55ca51bb70a579b6a1f290744f552e8e484",
+      "urls": [
+        "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar"
+      ]
+    },
+    {
+      "id": "dep:lwjgl-glfw-3.3.1",
+      "filename": "lwjgl-glfw-3.3.1.jar",
+      "scope": "dependency",
+      "sha256": "08bbc34eb752f863e37f83ab1c7b0c22f7cb26d0f8fb0a4a4a8c6028ac45b385",
+      "urls": [
+        "https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar"
+      ]
+    },
+    {
+      "id": "dep:lwjgl-jemalloc-3.3.1",
+      "filename": "lwjgl-jemalloc-3.3.1.jar",
+      "scope": "dependency",
+      "sha256": "ee49fc0a8d9456452e54cd6f777823eda666e2c63fc14d65b2fd2cc2cfed5dbe",
+      "urls": [
+        "https://libraries.minecraft.net/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar"
+      ]
+    },
+    {
+      "id": "dep:lwjgl-openal-3.3.1",
+      "filename": "lwjgl-openal-3.3.1.jar",
+      "scope": "dependency",
+      "sha256": "7325ee1b91a8a10c0626c69b557a88f2df6ac1bdca0e52e2a92d324249f2cad0",
+      "urls": [
+        "https://libraries.minecraft.net/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar"
+      ]
+    },
+    {
+      "id": "dep:lwjgl-opengl-3.3.1",
+      "filename": "lwjgl-opengl-3.3.1.jar",
+      "scope": "dependency",
+      "sha256": "e436d2144f3a36fff772fd64233316809b795f390defd4d55660fc686e7c2834",
+      "urls": [
+        "https://libraries.minecraft.net/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar"
+      ]
+    },
+    {
+      "id": "dep:lwjgl-stb-3.3.1",
+      "filename": "lwjgl-stb-3.3.1.jar",
+      "scope": "dependency",
+      "sha256": "64e5ccce2fc7cbcf0c834a5be8642d9e2498ce3fe31c14ff1df741878a3f8121",
+      "urls": [
+        "https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar"
+      ]
+    },
+    {
+      "id": "dep:lwjgl-tinyfd-3.3.1",
+      "filename": "lwjgl-tinyfd-3.3.1.jar",
+      "scope": "dependency",
+      "sha256": "488f51ed95f0fac48d1d87cb0e3bac08c012dcbf6ef3c1688685d708cdbccd56",
+      "urls": [
+        "https://libraries.minecraft.net/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar"
+      ]
+    },
+    {
+      "id": "dep:maven-artifact-3.8.5",
+      "filename": "maven-artifact-3.8.5.jar",
+      "scope": "dependency",
+      "sha256": "91172bc294d6eab02fc9f45f4ea01fd0e418962d128cf489abea7b6957d988ee",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.jar",
+        "https://maven.minecraftforge.net/org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.jar",
+        "https://maven.neoforged.net/releases/org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.jar"
+      ]
+    },
+    {
+      "id": "dep:mclanguage-1.20.1-47.4.0",
+      "filename": "mclanguage-1.20.1-47.4.0.jar",
+      "scope": "dependency",
+      "sha256": "0be95c2d57bb898e23c21ae3d4632f48c436ef80e6dde3952a88b17dc3e52344",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/mclanguage/1.20.1-47.4.0/mclanguage-1.20.1-47.4.0.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/mclanguage/1.20.1-47.4.0/mclanguage-1.20.1-47.4.0.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/mclanguage/1.20.1-47.4.0/mclanguage-1.20.1-47.4.0.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/mclanguage/1.20.1-47.4.0/mclanguage-1.20.1-47.4.0.jar"
+      ]
+    },
+    {
+      "id": "dep:mergetool-1.1.5-api",
+      "filename": "mergetool-1.1.5-api.jar",
+      "scope": "dependency",
+      "sha256": "39d9a3d9277c1402b8e7b97f917ce278241cf1796312aec85b87f19a376dd99a",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/mergetool/1.1.5/mergetool-1.1.5-api.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/mergetool/1.1.5/mergetool-1.1.5-api.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/mergetool/1.1.5/mergetool-1.1.5-api.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/mergetool/1.1.5/mergetool-1.1.5-api.jar"
+      ]
+    },
+    {
+      "id": "dep:mixin-0.8.5",
+      "filename": "mixin-0.8.5.jar",
+      "scope": "dependency",
+      "sha256": "ca15a907e4d1f6b38cefed51d7df96a83347dcfb0bc8ced53111519e991d887d",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar",
+        "https://maven.minecraftforge.net/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar",
+        "https://maven.neoforged.net/releases/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar"
+      ]
+    },
+    {
+      "id": "dep:modlauncher-10.0.9",
+      "filename": "modlauncher-10.0.9.jar",
+      "scope": "dependency",
+      "sha256": "a9b3dcde1434d02702a251ef1d0671dbc90250b349778e1c27151d86c2a4aa81",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/cpw/mods/modlauncher/10.0.9/modlauncher-10.0.9.jar",
+        "https://maven.minecraftforge.net/cpw/mods/modlauncher/10.0.9/modlauncher-10.0.9.jar",
+        "https://maven.neoforged.net/releases/cpw/mods/modlauncher/10.0.9/modlauncher-10.0.9.jar",
+        "https://bmclapi2.bangbang93.com/maven/cpw/mods/modlauncher/10.0.9/modlauncher-10.0.9.jar"
+      ]
+    },
+    {
+      "id": "dep:nashorn-core-15.4",
+      "filename": "nashorn-core-15.4.jar",
+      "scope": "dependency",
+      "sha256": "6f816e84dfd63a81d4eaa7829c08337bbaff3ec683ff3bf6bbd90d017a00dc6f",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.jar",
+        "https://maven.minecraftforge.net/org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.jar",
+        "https://maven.neoforged.net/releases/org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.jar",
+        "https://bmclapi2.bangbang93.com/maven/org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.jar"
+      ]
+    },
+    {
+      "id": "dep:netty-buffer-4.1.82.Final",
+      "filename": "netty-buffer-4.1.82.Final.jar",
+      "scope": "dependency",
+      "sha256": "a7ce7f6d8c1e82b044cd56765dab4338251596416de03b1f9a05d7402429c29d",
+      "urls": [
+        "https://libraries.minecraft.net/io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar"
+      ]
+    },
+    {
+      "id": "dep:netty-codec-4.1.82.Final",
+      "filename": "netty-codec-4.1.82.Final.jar",
+      "scope": "dependency",
+      "sha256": "170c0ce091c2e1cc1d952d87a6a30deb773922507bbc609b962b539f03f53407",
+      "urls": [
+        "https://libraries.minecraft.net/io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.jar"
+      ]
+    },
+    {
+      "id": "dep:netty-common-4.1.82.Final",
+      "filename": "netty-common-4.1.82.Final.jar",
+      "scope": "dependency",
+      "sha256": "d5923db1cc68b26baf5368f1f76ec2c6100d12db8406c6de00eb6dbc08052550",
+      "urls": [
+        "https://libraries.minecraft.net/io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.jar"
+      ]
+    },
+    {
+      "id": "dep:netty-handler-4.1.82.Final",
+      "filename": "netty-handler-4.1.82.Final.jar",
+      "scope": "dependency",
+      "sha256": "31015505983dc57eec491ad4873411ba51f0f3beb24d22d509336c72511019cb",
+      "urls": [
+        "https://libraries.minecraft.net/io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.jar"
+      ]
+    },
+    {
+      "id": "dep:netty-resolver-4.1.82.Final",
+      "filename": "netty-resolver-4.1.82.Final.jar",
+      "scope": "dependency",
+      "sha256": "4cfeba7ec535964a35722178aeecc87ec186dba0203d04389a850e8e62575383",
+      "urls": [
+        "https://libraries.minecraft.net/io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.jar"
+      ]
+    },
+    {
+      "id": "dep:netty-transport-4.1.82.Final",
+      "filename": "netty-transport-4.1.82.Final.jar",
+      "scope": "dependency",
+      "sha256": "c210069be4ab4120f5ac7cb5e4a126d3a007e78a64fd44c9971220e013dbaef1",
+      "urls": [
+        "https://libraries.minecraft.net/io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.jar"
+      ]
+    },
+    {
+      "id": "dep:netty-transport-classes-epoll-4.1.82.Final",
+      "filename": "netty-transport-classes-epoll-4.1.82.Final.jar",
+      "scope": "dependency",
+      "sha256": "73f827fca18870959b9581c6875130576e5de684cfb4e6f346f8c1c266840ba3",
+      "urls": [
+        "https://libraries.minecraft.net/io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.jar"
+      ]
+    },
+    {
+      "id": "dep:oshi-core-6.2.2",
+      "filename": "oshi-core-6.2.2.jar",
+      "scope": "dependency",
+      "sha256": "efbca93df18f3eb16964a92d8342f0674dd5d90da575ef8e04ef2e4eabec6910",
+      "urls": [
+        "https://libraries.minecraft.net/com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.jar"
+      ]
+    },
+    {
+      "id": "dep:patchy-2.2.10",
+      "filename": "patchy-2.2.10.jar",
+      "scope": "dependency",
+      "sha256": "16d70e7968b45caffc81576268eb000f473fb60bf257182d3447dea8ec919d5a",
+      "urls": [
+        "https://libraries.minecraft.net/com/mojang/patchy/2.2.10/patchy-2.2.10.jar"
+      ]
+    },
+    {
+      "id": "dep:securejarhandler-2.1.10",
+      "filename": "securejarhandler-2.1.10.jar",
+      "scope": "dependency",
+      "sha256": "7ec9207f47bc8847a16566b9a3b4ced8d073c49592897eb30ce2aaf643fdfcab",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/cpw/mods/securejarhandler/2.1.10/securejarhandler-2.1.10.jar",
+        "https://maven.minecraftforge.net/cpw/mods/securejarhandler/2.1.10/securejarhandler-2.1.10.jar",
+        "https://maven.neoforged.net/releases/cpw/mods/securejarhandler/2.1.10/securejarhandler-2.1.10.jar",
+        "https://bmclapi2.bangbang93.com/maven/cpw/mods/securejarhandler/2.1.10/securejarhandler-2.1.10.jar"
+      ]
+    },
+    {
+      "id": "dep:slf4j-api-2.0.1",
+      "filename": "slf4j-api-2.0.1.jar",
+      "scope": "dependency",
+      "sha256": "b36b99b8d99ea7857554d9b25dfdbd1fb25378c926f7b9e0249983c99335b2c4",
+      "urls": [
+        "https://libraries.minecraft.net/org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.jar"
+      ]
+    },
+    {
+      "id": "dep:terminalconsoleappender-1.2.0",
+      "filename": "terminalconsoleappender-1.2.0.jar",
+      "scope": "dependency",
+      "sha256": "912e432c9355c4b2025d788ed87fd72bb95542e2fc967ad6875fbbeb6e1c7a1c",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecrell/terminalconsoleappender/1.2.0/terminalconsoleappender-1.2.0.jar",
+        "https://maven.minecraftforge.net/net/minecrell/terminalconsoleappender/1.2.0/terminalconsoleappender-1.2.0.jar",
+        "https://maven.neoforged.net/releases/net/minecrell/terminalconsoleappender/1.2.0/terminalconsoleappender-1.2.0.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecrell/terminalconsoleappender/1.2.0/terminalconsoleappender-1.2.0.jar"
+      ]
+    },
+    {
+      "id": "dep:text2speech-1.17.9",
+      "filename": "text2speech-1.17.9.jar",
+      "scope": "dependency",
+      "sha256": "c2a95b499e76fada7dd63e9b0ec797b678d411c2b0ee6f37f4dc674662bfb0af",
+      "urls": [
+        "https://libraries.minecraft.net/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar"
+      ]
+    },
+    {
+      "id": "dep:toml-3.6.4",
+      "filename": "toml-3.6.4.jar",
+      "scope": "dependency",
+      "sha256": "3cb3d0ef3352e204cda68215fbe41afdc7f56425ef4fd8e84006964a656117d4",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/com/electronwill/night-config/toml/3.6.4/toml-3.6.4.jar",
+        "https://maven.minecraftforge.net/com/electronwill/night-config/toml/3.6.4/toml-3.6.4.jar",
+        "https://maven.neoforged.net/releases/com/electronwill/night-config/toml/3.6.4/toml-3.6.4.jar",
+        "https://bmclapi2.bangbang93.com/maven/com/electronwill/night-config/toml/3.6.4/toml-3.6.4.jar"
+      ]
+    },
+    {
+      "id": "dep:typetools-0.6.3",
+      "filename": "typetools-0.6.3.jar",
+      "scope": "dependency",
+      "sha256": "408300867804be05d1083cc0287dd3a21295a9e76090e288013ba5a4182dc96d",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/jodah/typetools/0.6.3/typetools-0.6.3.jar",
+        "https://maven.minecraftforge.net/net/jodah/typetools/0.6.3/typetools-0.6.3.jar",
+        "https://maven.neoforged.net/releases/net/jodah/typetools/0.6.3/typetools-0.6.3.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/jodah/typetools/0.6.3/typetools-0.6.3.jar"
+      ]
+    },
+    {
+      "id": "dep:unsafe-0.2.0",
+      "filename": "unsafe-0.2.0.jar",
+      "scope": "dependency",
+      "sha256": "946937e182ab3b518b5b88264f367e1f35ac12bc83abed220490c60c717be239",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/net/minecraftforge/unsafe/0.2.0/unsafe-0.2.0.jar",
+        "https://maven.minecraftforge.net/net/minecraftforge/unsafe/0.2.0/unsafe-0.2.0.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/unsafe/0.2.0/unsafe-0.2.0.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/unsafe/0.2.0/unsafe-0.2.0.jar"
+      ]
+    },
+    {
+      "id": "minecraft",
+      "filename": "client.jar",
+      "scope": "tool",
+      "sha256": "56b71336d2b4fdffd197f56595b0da93e32a946f78f382a299b8f4b92758bb0f",
+      "urls": [
+        "https://piston-data.mojang.com/v1/objects/0c3ec587af28e5a785c0b4a7b8a30f9a8f78f838/client.jar"
+      ]
+    },
+    {
+      "id": "official_mappings",
+      "filename": "client-mappings.txt",
+      "scope": "tool",
+      "sha256": "67bfc33ef0c7103f002d6ac134f8eddd3d67e2ce45d266e83816d1a2e2c9b01d",
+      "urls": [
+        "https://piston-data.mojang.com/v1/objects/6c48521eed01fe2e8ecdadbd5ae348415f3c47da/client.txt"
+      ]
+    },
+    {
+      "id": "mcp",
+      "filename": "mcp_config.zip",
+      "scope": "tool",
+      "sha256": "f46d1050d8bed9046886b90a0d2fb80b4c6b5120fc35d32e5d37498dbe0a6d2a",
+      "urls": [
+        "https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp_config/1.20.1-20230612.114412/mcp_config-1.20.1-20230612.114412.zip",
+        "https://maven.neoforged.net/releases/de/oceanlabs/mcp/mcp_config/1.20.1-20230612.114412/mcp_config-1.20.1-20230612.114412.zip",
+        "https://bmclapi2.bangbang93.com/maven/de/oceanlabs/mcp/mcp_config/1.20.1-20230612.114412/mcp_config-1.20.1-20230612.114412.zip"
+      ]
+    },
+    {
+      "id": "renamer",
+      "filename": "fart.jar",
+      "scope": "tool",
+      "sha256": "a95a95065dc0919d3b705f9ba50404fead73b39dc2c57ac023a950855f3f5387",
+      "urls": [
+        "https://maven.minecraftforge.net/net/minecraftforge/ForgeAutoRenamingTool/1.0.2/ForgeAutoRenamingTool-1.0.2-all.jar",
+        "https://maven.neoforged.net/releases/net/minecraftforge/ForgeAutoRenamingTool/1.0.2/ForgeAutoRenamingTool-1.0.2-all.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/ForgeAutoRenamingTool/1.0.2/ForgeAutoRenamingTool-1.0.2-all.jar"
+      ]
+    },
+    {
+      "id": "forge",
+      "filename": "forge-1.20.1-47.4.0-universal.jar",
+      "scope": "tool",
+      "sha256": "2b0e97b22fd4d043dbbcc8e0a44ef0d58915689ed9224e4cd28d5c4976a16bcc",
+      "urls": [
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.0/forge-1.20.1-47.4.0-universal.jar",
+        "https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/1.20.1-47.4.0/forge-1.20.1-47.4.0-universal.jar"
+      ]
+    },
+    {
+      "id": "mixinextras",
+      "filename": "mixinextras-forge.jar",
+      "scope": "tool",
+      "sha256": "9d48cb0a40299d283248fdad8b02c6d175c45b27f9bec48ef63d7ee8a4ee3066",
+      "urls": [
+        "https://repo.maven.apache.org/maven2/io/github/llamalad7/mixinextras-forge/0.4.1/mixinextras-forge-0.4.1.jar"
+      ]
+    }
+  ]
+}

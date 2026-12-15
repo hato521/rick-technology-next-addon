@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ECE",
+    "ANV",
+    "OIO"
+  ],
+  "key": {
+    "E": {
+      "item": "minecraft:echo_shard"
+    },
+    "C": {
+      "item": "minecraft:end_crystal"
+    },
+    "N": {
+      "item": "minecraft:nether_star"
+    },
+    "O": {
+      "item": "minecraft:crying_obsidian"
+    },
+    "I": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "A": {
+      "item": "rick_technology:aether_crystal"
+    },
+    "V": {
+      "item": "rick_technology:energy_converter"
+    }
+  },
+  "result": {
+    "item": "rick_technology_addon:lethal_reagent_module",
+    "count": 1
+  }
+}

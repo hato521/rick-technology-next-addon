@@ -28,6 +28,18 @@ The GitHub build omits Citadel resident and Rick Prime voice recordings. Other g
 
 [License](LICENSE) · [Third-party credits](THIRD_PARTY_NOTICES.txt)
 
+## Building from source
+
+This [source tree](src/main) targets the public no-voice 1.5.3 build. It requires [Rick Technology Next 1.0.3](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.3). The 86 resident events and 11 Rick Prime events keep their timing with a silent clip.
+
+Use JDK 17, Python 3.10 or later, the matching base JAR and an installed Forge 47.4.27 server. From this repository, run the following command with the actual paths to the two JARs.
+
+```sh
+python -X utf8 build.py --base /path/to/next-1.0.3.jar --forge-runtime /path/to/forge-1.20.1-47.4.27-server.jar
+```
+
+The script prepares dependencies from `dependencies.lock.json` and writes the output to `dist/`. Use the patched Forge server JAR under the server's `libraries/net/minecraftforge/forge/` directory. BTC and Ping Wheel are optional.
+
 ## Bug reports
 
 Report bugs by [email at yufeif765@gmail.com](mailto:yufeif765@gmail.com) or by [direct message on Bilibili (mainland China)](https://bili2233.cn/B6XkjNz).

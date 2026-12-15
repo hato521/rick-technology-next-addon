@@ -1,0 +1,9 @@
+{
+  "type": "rick_technology_addon:ancient_city_module",
+  "conditions": [
+    {
+      "condition": "forge:loot_table_id",
+      "loot_table_id": "minecraft:chests/ancient_city"
+    }
+  ]
+}

@@ -1,0 +1,848 @@
+{
+  "wheel_confirm": {
+    "sounds": [
+      "rick_technology_addon:wheel/console_confirm"
+    ]
+  },
+  "wheel_cancel": {
+    "sounds": [
+      "rick_technology_addon:wheel/console_cancel"
+    ]
+  },
+  "portal_failure": {
+    "sounds": [
+      "rick_technology_addon:portal_failure_mono"
+    ]
+  },
+  "single_fire_1p": {
+    "sounds": [
+      "rick_technology_addon:weapon/single_fire_1p"
+    ]
+  },
+  "single_fire_3p": {
+    "sounds": [
+      "rick_technology_addon:weapon/single_fire_3p"
+    ]
+  },
+  "single_fire_far": {
+    "sounds": [
+      "rick_technology_addon:weapon/single_fire_far"
+    ]
+  },
+  "single_fire_veryfar": {
+    "sounds": [
+      "rick_technology_addon:weapon/single_fire_veryfar"
+    ]
+  },
+  "blast_fire_1p": {
+    "sounds": [
+      "rick_technology_addon:weapon/blast_fire_1p"
+    ]
+  },
+  "blast_fire_3p": {
+    "sounds": [
+      "rick_technology_addon:weapon/blast_fire_3p"
+    ]
+  },
+  "blast_fire_far": {
+    "sounds": [
+      "rick_technology_addon:weapon/blast_fire_far"
+    ]
+  },
+  "blast_fire_veryfar": {
+    "sounds": [
+      "rick_technology_addon:weapon/blast_fire_veryfar"
+    ]
+  },
+  "grenade_explosion_close": {
+    "sounds": [
+      "rick_technology_addon:weapon/grenade_explosion_close"
+    ]
+  },
+  "grenade_explosion_far": {
+    "sounds": [
+      "rick_technology_addon:weapon/grenade_explosion_far"
+    ]
+  },
+  "grenade_explosion_veryfar": {
+    "sounds": [
+      "rick_technology_addon:weapon/grenade_explosion_veryfar"
+    ]
+  },
+  "citadel.rick.trade_success.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.5": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.6": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.7": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.8": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.9": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.10": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.11": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_success.12": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.5": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.6": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.7": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.8": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_fail.9": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.5": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.6": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.7": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.8": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.9": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.10": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.browse_no_buy.11": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.5": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.6": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.7": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.8": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.9": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.10": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.11": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.idle.12": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.5": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.6": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.7": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.8": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.9": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.10": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.11": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hostile.12": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit.5": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit.6": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.entry.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.entry.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.entry.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_open.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_open.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.trade_open.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.combat_alert.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.combat_alert.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.combat_alert.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.escape_attempt.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.escape_attempt.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.escape_attempt.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit_stuck.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit_stuck.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit_stuck.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.exit_stuck.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hurt.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hurt.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hurt.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.hurt.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.death.1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.death.2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.death.3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "citadel.rick.death.4": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "prime_p1": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_p2": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_p3": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_p3_tail": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_p5": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_lonely": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_good": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_hell_yes": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_okay": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_decline": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  },
+  "prime_welcome": {
+    "sounds": [
+      {
+        "name": "rick_technology_addon:voice_silence",
+        "stream": true
+      }
+    ]
+  }
+}

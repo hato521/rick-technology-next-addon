@@ -1,0 +1,18 @@
+{
+  "type": "rick_technology_addon:full_bottle_shaped",
+  "category": "misc",
+  "pattern": [
+    "RRR",
+    "RRR",
+    "RRR"
+  ],
+  "key": {
+    "R": {
+      "item": "rick_technology:green_portal_reagent"
+    }
+  },
+  "result": {
+    "item": "rick_technology_addon:infinite_green_reagent_module",
+    "count": 1
+  }
+}

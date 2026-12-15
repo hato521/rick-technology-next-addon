@@ -1,0 +1,10 @@
+{
+  "vertex":"rick_technology_addon:phase_actor","fragment":"rick_technology_addon:phase_actor",
+  "blend":{"func":"add","srcrgb":"srcalpha","dstrgb":"1-srcalpha"},
+  "attributes":["Position","UV0"],"samplers":[{"name":"Sampler0"},{"name":"Sampler1"}],
+  "uniforms":[
+    {"name":"Region","type":"float","count":4,"values":[0,0,1,1]},
+    {"name":"Texel","type":"float","count":2,"values":[1,1]},
+    {"name":"Effect","type":"float","count":4,"values":[0,0.5,0,0]}
+  ]
+}

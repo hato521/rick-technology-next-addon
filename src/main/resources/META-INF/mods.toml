@@ -1,0 +1,51 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="Rick Technology Noncommercial Source-Available License 1.0"
+
+[[mods]]
+modId="rick_technology_addon"
+version="1.5.3"
+displayName="Rick Technology Addon"
+logoFile="assets/rick_technology_addon/logo.png"
+logoBlur=false
+authors="ハト, OpenAI Codex"
+description='''
+Rick Technology 传送枪附属扩展。探索平行宇宙，收集跨维研究资料，自由搭配三组研究技术。
+提供实体与玩家绑定、复活恢复、未使用门户消费返还、有界 Y 高度修正、置顶安全点紧急开门、可选 Ping-Wheel 标点传送及独立枪内升级模块。
+通过 Forge 事件、公开控件接口与窄范围 Mixin 接入；保留本体开门及碰撞判断，模块仅局部调整对应枪的消费与关门伤害，附带独立诊断日志。
+'''
+
+[[dependencies.rick_technology_addon]]
+modId="forge"
+mandatory=true
+versionRange="[47.4,48)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.rick_technology_addon]]
+modId="rick_technology_btc"
+mandatory=false
+versionRange="[0.0.1,0.0.3)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.rick_technology_addon]]
+modId="pingwheel"
+mandatory=false
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.rick_technology_addon]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.rick_technology_addon]]
+modId="rick_technology"
+mandatory=true
+versionRange="[1.0.3]"
+ordering="AFTER"
+side="BOTH"

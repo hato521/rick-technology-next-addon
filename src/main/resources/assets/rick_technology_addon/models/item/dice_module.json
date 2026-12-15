@@ -1,0 +1,7 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "rick_technology_addon:item/dice_module",
+    "layer1": "rick_technology_addon:item/dice_window"
+  }
+}

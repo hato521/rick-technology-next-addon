@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["QSQ", "UPU", "ENE"],
+  "key": {
+    "Q": {"item": "rick_technology:quantum_locator_chip"},
+    "S": {"item": "rick_technology:space_stabilizer"},
+    "U": {"item": "rick_technology:super_aether"},
+    "P": {"item": "rick_technology:portal_core"},
+    "E": {"item": "minecraft:echo_shard"},
+    "N": {"item": "minecraft:nether_star"}
+  },
+  "result": {
+    "item": "rick_technology_addon:interdimensional_anchor_upgrade",
+    "count": 1
+  }
+}

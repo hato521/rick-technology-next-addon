@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "cn.zzydd.ricktechnology.addon.testing.legacy",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["LegacyModuleInventoryMixin"],
+  "injectors": {"defaultRequire": 1}
+}

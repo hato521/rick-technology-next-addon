@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"rick_technology_addon:block/research_terminal","y":0},"facing=east":{"model":"rick_technology_addon:block/research_terminal","y":90},"facing=south":{"model":"rick_technology_addon:block/research_terminal","y":180},"facing=west":{"model":"rick_technology_addon:block/research_terminal","y":270}}}

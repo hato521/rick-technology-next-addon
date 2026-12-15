@@ -1,0 +1,7 @@
+{
+  "type": "rick_technology_addon:parallel_ruin",
+  "biomes": "#minecraft:is_overworld",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

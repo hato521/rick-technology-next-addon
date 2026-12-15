@@ -1,0 +1,49 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "NSN",
+    "ATA",
+    "PEG"
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "S": {
+      "item": "minecraft:nether_star"
+    },
+    "A": {
+      "item": "rick_technology:aether"
+    },
+    "T": {
+      "item": "minecraft:totem_of_undying"
+    },
+    "P": [
+      {
+        "type": "forge:partial_nbt",
+        "item": "minecraft:potion",
+        "nbt": {
+          "Potion": "minecraft:invisibility"
+        }
+      },
+      {
+        "type": "forge:partial_nbt",
+        "item": "minecraft:potion",
+        "nbt": {
+          "Potion": "minecraft:long_invisibility"
+        }
+      }
+    ],
+    "E": {
+      "item": "minecraft:enchanted_golden_apple"
+    },
+    "G": {
+      "item": "minecraft:recovery_compass"
+    }
+  },
+  "result": {
+    "item": "rick_technology_addon:into_the_void_upgrade",
+    "count": 1
+  }
+}

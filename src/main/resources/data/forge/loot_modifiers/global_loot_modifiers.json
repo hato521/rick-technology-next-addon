@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "entries": [
+    "rick_technology_addon:ancient_city_module",
+    "rick_technology_addon:overload_book_buried_treasure",
+    "rick_technology_addon:overload_book_stronghold_library",
+    "rick_technology_addon:overload_book_end_city_treasure",
+    "rick_technology_addon:overload_book_ancient_city"
+  ]
+}
