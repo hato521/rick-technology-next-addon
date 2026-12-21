@@ -5,6 +5,7 @@ import java.util.Random;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -27,17 +28,18 @@ public final class CitadelTradeOffersTest {
         MerchantOffer dual = create("N11");
         stock.add(dual);
         CitadelTradeOffers.applyReputation(stock, -21);
-        require(dual.getCostA().getCount() == 3 && dual.getCostB().getCount() == 3, "native floor rule and primary-only adjustment");
+        require(dual.getCostA().is(Items.DIAMOND) && dual.getCostA().getCount() == 18
+            && dual.getCostB().is(Items.GOLD_BLOCK) && dual.getCostB().getCount() == 2, "native floor rule and primary-only adjustment");
         require(dual.take(dual.getCostA().copy(), dual.getCostB().copy()), "native payment accepts both stacks");
         dual.increaseUses();
         CitadelTradeOffers.applyReputation(stock, 0);
-        require(dual.getCostA().getCount() == 1 && dual.getCostB().getCount() == 3, "next buyer does not inherit price");
+        require(dual.getCostA().getCount() == 16 && dual.getCostB().getCount() == 2, "next buyer does not inherit price");
         require(dual.isOutOfStock(), "next buyer sees same stock");
-        CitadelTradeOffers.applyReputation(stock, 100);
-        require(dual.getCostA().getCount() == 1 && dual.getCostB().getCount() == 3, "native lower clamp");
+        CitadelTradeOffers.applyReputation(stock, 400);
+        require(dual.getCostA().getCount() == 1 && dual.getCostB().getCount() == 2, "native lower clamp");
         CitadelTradeOffers.applyReputation(stock, -2000);
-        require(dual.getCostA().getCount() == 64 && dual.getCostB().getCount() == 3, "native upper clamp");
-        require(dual.getBaseCostA().getCount() == 1 && dual.getDemand() == 0, "birth price and demand unchanged");
+        require(dual.getCostA().getCount() == 64 && dual.getCostB().getCount() == 2, "native upper clamp");
+        require(dual.getBaseCostA().getCount() == 16 && dual.getDemand() == 0, "birth price and demand unchanged");
         System.out.println("PASS CitadelTradeOffersTest");
     }
 

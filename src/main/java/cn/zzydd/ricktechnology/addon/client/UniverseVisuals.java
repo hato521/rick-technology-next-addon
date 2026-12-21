@@ -1,7 +1,7 @@
 package cn.zzydd.ricktechnology.addon.client;
 
+import cn.zzydd.mcmod.rick_technology.client.ShaderPackState;
 import cn.zzydd.ricktechnology.addon.RickTechnologyAddon;
-import cn.zzydd.ricktechnology.addon.config.AddonConfig;
 import cn.zzydd.ricktechnology.addon.network.UniversePackets;
 import cn.zzydd.ricktechnology.addon.parallel.UniverseDimension;
 import net.minecraft.client.Camera;
@@ -34,8 +34,13 @@ public final class UniverseVisuals {
         var mc = Minecraft.getInstance();
         if (level != mc.level) return original;
         var entry = eligible(mc.gameRenderer.getMainCamera());
-        return entry == null ? original : UniverseVisualMath.tint(original, entry.rgb(), entry.visualTrait(),
-            UpgradeGear.strength());
+        if (entry == null) return original;
+        double strength = UpgradeGear.strength();
+        if (strength == 0) return original;
+        // The base queries the live Iris/Oculus pipeline. A pack can be toggled during a visit.
+        return ShaderPackState.active()
+            ? UniverseVisualMath.tint(original, entry.rgb(), entry.visualTrait(), strength)
+            : UniverseVisualMath.skyTint(original, entry.rgb(), entry.visualTrait(), strength);
     }
     @SubscribeEvent(priority=EventPriority.LOW)
     public static void color(ViewportEvent.ComputeFogColor event) {

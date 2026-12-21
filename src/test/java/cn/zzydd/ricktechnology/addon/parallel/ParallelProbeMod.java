@@ -18,7 +18,7 @@ public final class ParallelProbeMod {
 
     private void started(ServerStartedEvent event) {
         var server = event.getServer();
-        if (Boolean.getBoolean("parallel.trace")) cn.zzydd.ricktechnology.addon.Diagnostics.setDebug(true);
+        if (Boolean.getBoolean("parallel.trace")) cn.zzydd.mcmod.rick_technology.Diagnostics.setDebug(true);
         String probe = System.getProperty("parallel.probe", "pipeline");
         CompletableFuture<?> result;
         try { result = run(server, probe); }

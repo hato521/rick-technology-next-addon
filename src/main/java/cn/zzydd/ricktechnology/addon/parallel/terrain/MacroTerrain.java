@@ -2,61 +2,32 @@ package cn.zzydd.ricktechnology.addon.parallel.terrain;
 
 import cn.zzydd.ricktechnology.addon.config.MultiverseOptions;
 import cn.zzydd.ricktechnology.addon.parallel.UniverseCatalog;
-import cn.zzydd.ricktechnology.addon.parallel.UniverseDimension;
+import cn.zzydd.ricktechnology.addon.parallel.UniverseTraits;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.SavedData;
 
-/** Integration facade for MirrorChunkPipeline / ParallelChunkRules.
- * BEFORE_RUINS -> existing small themes/resource policy -> AFTER_RUINS -> complete/publication.
- * The pipeline owns job scheduling, failure disposal and the final complete/materialized marker.
- * Never save/publish an unfinished job, nor call these APIs on a source or already published chunk.
- * A step is bounded; do not spin on step() or join an unfinished lighting future on the game thread. */
+/** ParallelChunkPreparation owns the unpublished chunk until resource edits and native lighting finish. */
 public final class MacroTerrain {
     public enum Phase { BEFORE_RUINS, AFTER_RUINS }
     private MacroTerrain() {}
-    /** Stable ChunkRules entrypoint. Terrain data is ready when this returns; no light is submitted
-     * yet, so existing small ruins can safely inspect final ground and write their own blocks. */
-    public static MacroTerrainTask beforeSmallRuins(LevelChunk chunk, UniverseCatalog.Entry entry, CompoundTag state) {
-        var task = begin(chunk, entry, state, Phase.BEFORE_RUINS);
-        task.finishData(); return task;
-    }
-    /** Call after existing small ruins, BEFORE state.complete. Flood data is committed synchronously.
-     * Return ready() into the ChunkMap FULL-conversion future using its chunkExecutor; NEVER join
-     * it inside LevelChunk.runPostLoad. Then call Commit.finish() on that executor before publication.
-     * The synchronous data variant is bounded per chunk but is deliberately not called cross-tick. */
-    public static Commit afterSmallRuins(LevelChunk chunk, UniverseCatalog.Entry entry, CompoundTag state, MacroTerrainTask before) {
-        var after = begin(chunk, entry, state, Phase.AFTER_RUINS);
-        after.finishData();
-        return commit(before, after);
-    }
-    /** Async FULL-conversion seam: both tasks must already be dataReady(). No extra scans. */
-    public static Commit commit(MacroTerrainTask before, MacroTerrainTask after) {
-        if (after == null) throw new IllegalArgumentException("Missing AFTER_RUINS task");
-        return new Commit(before, after, after.submitCombinedLighting(before));
-    }
-    public record Commit(MacroTerrainTask before, MacroTerrainTask after, java.util.concurrent.CompletableFuture<Void> ready) {
-        public void finish() {
-            if (!ready.isDone()) throw new IllegalStateException("Macro publication before lighting");
-            ready.join(); // completed-only
-            if (before != null) before.finish();
-            after.finish();
-        }
-    }
 
+    /** 每个宇宙只有一种大地貌。无任务时返回 null，跳过区块快照、列数组和照明提交。
+     * 局部地貌先改地面，洪水必须等小遗迹完成后才读屋顶和高度图。 */
     public static MacroTerrainTask begin(LevelChunk chunk, UniverseCatalog.Entry entry, CompoundTag state, Phase phase) {
         if (!(chunk.getLevel() instanceof ServerLevel level) || !level.getServer().isSameThread())
             throw new IllegalStateException("Macro initialization requires the server thread");
-        if (!level.dimension().location().equals(entry.dimension(UniverseDimension.OVERWORLD))
-                || !entry.traits().initialized() || state.getBoolean("complete"))
-            return MacroTerrainTask.skipped(chunk, state, phase);
-        var kind = MacroPlanner.Kind.valueOf(entry.traits().macro().name());
-        boolean selected = phase == Phase.AFTER_RUINS ? kind == MacroPlanner.Kind.FLOOD
-            : kind != MacroPlanner.Kind.NONE && kind != MacroPlanner.Kind.FLOOD;
-        if (!selected || state.getBoolean(MacroTerrainTask.marker(phase)))
-            return MacroTerrainTask.skipped(chunk, state, phase);
-        return new MacroTerrainTask(chunk, entry, state, phase, planner(level, entry));
+        var macro = entry.traits().macro();
+        if (macro == UniverseTraits.Macro.NONE || !entry.traits().initialized()) return null;
+        var selected = macro == UniverseTraits.Macro.FLOOD ? Phase.AFTER_RUINS : Phase.BEFORE_RUINS;
+        if (phase != selected || state.getBoolean("complete") || state.getBoolean(MacroTerrainTask.marker(phase))
+                || !level.dimension().location().equals(entry.dimension())) return null;
+
+        // 首次准备在 planner 中固定边界和中心，未命中局部地貌的区块也要保留这一步。
+        var sites = planner(level, entry).intersecting(chunk.getPos().x, chunk.getPos().z);
+        if (phase == Phase.BEFORE_RUINS && sites.isEmpty()) return null;
+        return new MacroTerrainTask(chunk, entry, state, phase, sites);
     }
 
     /** No terrain reads. Saved center and radius fix fallback location when an administrator later moves

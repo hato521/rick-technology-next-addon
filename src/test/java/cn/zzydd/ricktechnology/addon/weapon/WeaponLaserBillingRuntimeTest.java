@@ -58,7 +58,7 @@ public final class WeaponLaserBillingRuntimeTest {
         final Player player;final World world;final MinecraftServer server;final ItemStack gun;
         final LivingEntity first,second,third,fourth;
         boolean[] outcomes={true};boolean bossTarget;int hitIndex,traces,visual=-1,visualHits,failedSounds;double tracedBalance;
-        final List<Double> damage=new ArrayList<>(),execution=new ArrayList<>();
+        final List<Double> damage=new ArrayList<>(),attenuation=new ArrayList<>();
         final List<Boolean> ignoreArmor=new ArrayList<>();
         Runnable afterTrace;
         Fixture(ItemStack template,int fluid)throws Exception {
@@ -76,7 +76,7 @@ public final class WeaponLaserBillingRuntimeTest {
         }
         void start()throws Exception {resetTick();input.invoke(null,player,true,0);}
         void next()throws Exception {world.time++;resetTick();tick.invoke(null,server);}
-        void resetTick(){hitIndex=0;damage.clear();execution.clear();ignoreArmor.clear();running=this;}
+        void resetTick(){hitIndex=0;damage.clear();attenuation.clear();ignoreArmor.clear();running=this;}
         int stage()throws Exception {
             Object session=((Map<?,?>)active.get(null)).get(player.getUUID());
             if(session==null)return -1;
@@ -111,7 +111,7 @@ public final class WeaponLaserBillingRuntimeTest {
             assert f.stage()==2&&f.traces==traces;near(balance(f.gun),released);
             f.outcomes=new boolean[0];f.world.time++;f.start();
             assert f.stage()==1&&f.visual==1:"Nineteen idle ticks plus a resumed miss complete the same decay second";
-            near(released-balance(f.gun),.08008);
+            near(released-balance(f.gun),.064064);
             double paid=balance(f.gun);traces=f.traces;
             for(int packet=0;packet<20;packet++){
                 input.invoke(null,f.player,false,0);input.invoke(null,f.player,true,0);
@@ -119,7 +119,7 @@ public final class WeaponLaserBillingRuntimeTest {
             assert f.stage()==1&&f.traces==traces;near(balance(f.gun),paid);
             for(int miss=0;miss<19;miss++)f.next();assert f.stage()==1&&f.visual==1;
             f.next();assert f.stage()==0&&f.visual==0:"Repeated release/start cannot reset the no-hit clock";
-            near(paid-balance(f.gun),20*.07744);
+            near(paid-balance(f.gun),20*.061952);
         }
     }
     private static void releasedRemainder(ItemStack template)throws Exception {
@@ -163,17 +163,17 @@ public final class WeaponLaserBillingRuntimeTest {
             double initial=balance(f.gun);f.start();
             for(int hit=1;hit<=20;hit++) {
                 if(hit>1)f.next();
-                near(balance(f.gun),initial-hit*.0748);near(f.tracedBalance,initial-hit*.0748);
-                near(f.damage.get(0),.018);near(f.execution.get(0),.20);
+                near(balance(f.gun),initial-hit*.05984);near(f.tracedBalance,initial-hit*.05984);
+                near(f.damage.get(0),.018);near(f.attenuation.get(0),1);
                 assert f.stage()==(hit==20?1:0):"Only the twentieth accepted tick earns the first layer";
             }
             int traces=f.traces;double paid=balance(f.gun);
             input.invoke(null,f.player,true,0);tick.invoke(null,f.server);
             assert f.traces==traces;near(balance(f.gun),paid);
-            f.next();near(paid-balance(f.gun),.07744);near(f.damage.get(0),.0189);near(f.execution.get(0),.21);
+            f.next();near(paid-balance(f.gun),.061952);near(f.damage.get(0),.0189);near(f.attenuation.get(0),1);
             double beforeStop=balance(f.gun);stop.invoke(null,f.player);
             assert PortalFluidBilling.account(f.gun)==null;near(balance(f.gun),beforeStop);
-            f.world.time++;f.start();assert f.stage()==0;near(beforeStop-balance(f.gun),.0748);
+            f.world.time++;f.start();assert f.stage()==0;near(beforeStop-balance(f.gun),.05984);
         }
     }
     private static void piercingAndDecay(ItemStack template)throws Exception {
@@ -182,19 +182,19 @@ public final class WeaponLaserBillingRuntimeTest {
             f.outcomes=new boolean[]{true,true,true,true};double initial=balance(f.gun);f.start();
             for(int hit=1;hit<=20;hit++) {
                 if(hit>1)f.next();
-                near(balance(f.gun),initial-hit*.0748);
+                near(balance(f.gun),initial-hit*.05984);
                 assert f.damage.size()==3&&f.visualHits==3:"All three targets are processed and the fourth is excluded";
                 near(f.damage.get(0),.018);near(f.damage.get(1),.009);near(f.damage.get(2),.0045);
-                near(f.execution.get(0),.20);near(f.execution.get(1),.10);near(f.execution.get(2),.05);
+                near(f.attenuation.get(0),1);near(f.attenuation.get(1),.5);near(f.attenuation.get(2),.25);
                 assert f.stage()==(hit==20?1:0):"Three candidates cannot multiply layer progress";
             }
             f.outcomes=new boolean[]{false,false,true};f.next();near(f.damage.get(1),.00945);near(f.damage.get(2),.004725);assert f.stage()==1;
             double beforeMiss=balance(f.gun);f.outcomes=new boolean[0];
             for(int missed=1;missed<=20;missed++) {
-                f.next();near(beforeMiss-balance(f.gun),missed*.07744);
+                f.next();near(beforeMiss-balance(f.gun),missed*.061952);
                 assert f.stage()==(missed==20?0:1):"The decay tick still pays the pre-decay stage";
             }
-            double afterDecay=balance(f.gun);f.next();near(afterDecay-balance(f.gun),.0748);
+            double afterDecay=balance(f.gun);f.next();near(afterDecay-balance(f.gun),.05984);
             f.outcomes=new boolean[]{false,false,false};
             for(int rejected=0;rejected<40;rejected++)f.next();
             assert f.stage()==0:"Rejected hurt answers never count as effective hits";
@@ -203,11 +203,11 @@ public final class WeaponLaserBillingRuntimeTest {
     private static void linkedDamage(ItemStack template)throws Exception {
         policy("singleShotDamage = 0.4\nlaserDamage = 0.2\n");
         try(Fixture f=new Fixture(template,10)) {
-            f.start();near(f.damage.get(0),.027);near(f.execution.get(0),.30);
+            f.start();near(f.damage.get(0),.027);near(f.attenuation.get(0),1);
             assert !f.ignoreArmor.get(0):"Default armor policy reaches the actual laser call";
             policy("singleShotDamage = 0.4\nlaserDamage = 0.2\nweaponIgnoreArmor = true\n");
-            f.next();near(f.damage.get(0),.027);near(f.execution.get(0),.30);assert f.ignoreArmor.get(0);
-            f.bossTarget=true;f.next();near(f.damage.get(0),.0054);near(f.execution.get(0),.06);
+            f.next();near(f.damage.get(0),.027);near(f.attenuation.get(0),1);assert f.ignoreArmor.get(0);
+            f.bossTarget=true;f.next();near(f.damage.get(0),.0054);near(f.attenuation.get(0),1);
         }
     }
     private static void highStageAndReload(ItemStack template)throws Exception {
@@ -223,13 +223,13 @@ public final class WeaponLaserBillingRuntimeTest {
                     assert PortalFluidBilling.account(saved)==null&&f.gun.getTag().equals(untouched);
                 }
             }
-            near(initial-balance(f.gun),15.6068);
+            near(initial-balance(f.gun),12.48544);
             policy("singleShotFluidCost = 0.1\nlaserHitsPerStage = 1\nlaserMaxStage = 3\n");
-            double before=balance(f.gun);f.next();near(before-balance(f.gun),.008272);near(f.damage.get(0),.0207);
+            double before=balance(f.gun);f.next();near(before-balance(f.gun),.0066176);near(f.damage.get(0),.0207);
             assert f.stage()==3&&f.visual==3:"Lower cap applies before this tick's fee and damage";
             policy("singleShotFluidCost = 0.1\nlaserHitsPerStage = 20\nlaserMaxStage = 0\n");
             before=balance(f.gun);for(int hit=0;hit<25;hit++)f.next();
-            near(before-balance(f.gun),25*.00748);assert f.stage()==0;
+            near(before-balance(f.gun),25*.005984);assert f.stage()==0;
             policy("singleShotFluidCost = 0.1\nlaserHitsPerStage = 20\nlaserMaxStage = 3\n");
             for(int hit=1;hit<=20;hit++){f.next();assert f.stage()==(hit==20?1:0):"Disabled layers cannot bank progress";}
             // Publication during tracing must not split a tick's already-captured policy.
@@ -237,14 +237,14 @@ public final class WeaponLaserBillingRuntimeTest {
                 try{policy("singleShotFluidCost = 0.2\nlaserDamage = 0.1\nlaserHitsPerStage = 20\nlaserMaxStage = 3\nweaponIgnoreArmor = true\n");}
                 catch(Exception error){throw new RuntimeException(error);}
             };
-            before=balance(f.gun);f.next();near(before-balance(f.gun),.007744);near(f.damage.get(0),.0189);assert !f.ignoreArmor.get(0);
-            before=balance(f.gun);f.next();near(before-balance(f.gun),.015488);near(f.damage.get(0),.0099);assert f.ignoreArmor.get(0);
+            before=balance(f.gun);f.next();near(before-balance(f.gun),.0061952);near(f.damage.get(0),.0189);assert !f.ignoreArmor.get(0);
+            before=balance(f.gun);f.next();near(before-balance(f.gun),.0123904);near(f.damage.get(0),.0099);assert f.ignoreArmor.get(0);
         }
     }
     private static void insufficient(ItemStack template)throws Exception {
         policy("");
         try(Fixture f=new Fixture(template,0)) {
-            f.gun.getOrCreateTagElement(ModuleStore.KEY).putLong("fluidCreditUnits",700);
+            f.gun.getOrCreateTagElement(ModuleStore.KEY).putLong("fluidCreditUnits",500);
             f.gun.getOrCreateTagElement(ModuleStore.KEY).putDouble("fluidCreditSubunit",.25);
             ItemStack other=template.copy();PortalGunData.setFluid(other,7,((PortalGunItem)other.getItem()).tier());
             var otherAccount=PortalFluidBilling.begin(other);var phase=PortalFluidBilling.begin(f.gun);
@@ -253,7 +253,7 @@ public final class WeaponLaserBillingRuntimeTest {
                 f.start();assert f.stage()==-1&&f.traces==0&&f.player.notices==1&&f.failedSounds==0;
                 assert PortalFluidBilling.account(f.gun)==phase&&PortalFluidBilling.account(other)==otherAccount;
                 near(balance(f.gun),before);near(balance(other),otherBefore);
-                assert PortalFluidBilling.meter(f.gun).remainder()==700&&PortalFluidBilling.meter(f.gun).fractionalUnit()==.25;
+                assert PortalFluidBilling.meter(f.gun).remainder()==500&&PortalFluidBilling.meter(f.gun).fractionalUnit()==.25;
                 assert f.gun.getTag().equals(untouched):"Failed weapon charge cannot commit another feature's lease";
             } finally {PortalFluidBilling.finish(f.gun);PortalFluidBilling.finish(other);}
         }
@@ -284,13 +284,15 @@ public final class WeaponLaserBillingRuntimeTest {
         if(f.afterTrace!=null){Runnable action=f.afterTrace;f.afterTrace=null;action.run();}
         return new LaserPath.Result(List.of(),hits,2);
     }
-    public static boolean boss(LivingEntity target,WeaponOptions options){return running.bossTarget;}
-    public static boolean laserHit(ServerPlayer player,ServerLevel level,LivingEntity target,boolean phase,double damage,double execute) {
-        Fixture f=running;f.damage.add(damage);f.execution.add(execute);return f.outcomes[f.hitIndex++];
-    }
-    public static boolean laserHit(ServerPlayer player,ServerLevel level,LivingEntity target,boolean phase,double damage,double execute,boolean ignoreArmor) {
-        running.ignoreArmor.add(ignoreArmor);
-        return laserHit(player,level,target,phase,damage,execute);
+    // Stop at the damage boundary. Record the effective stage, attenuation and exact option
+    // snapshot passed by the service. Real mitigation and execution run in WeaponDamageRuntimeTest.
+    public static boolean laserHit(ServerPlayer player,ServerLevel level,LivingEntity target,boolean phase,int stage,double attenuation,WeaponOptions options) {
+        Fixture f=running;
+        f.ignoreArmor.add(options.weaponIgnoreArmor());
+        f.attenuation.add(attenuation);
+        double rate=f.bossTarget?options.bossLaserDamageForStage(stage):options.laserDamageForStage(stage);
+        f.damage.add(rate/options.singleIntervalTicks()*.90*attenuation);
+        return f.outcomes[f.hitIndex++];
     }
     public static void beam(ServerPlayer player,List<AddonNetwork.BeamSegment> segments,int stage,int hits){if(running!=null){running.visual=stage;running.visualHits=hits;}}
     public static void weaponFiring(ServerPlayer player,boolean firing){}
@@ -316,7 +318,7 @@ public final class WeaponLaserBillingRuntimeTest {
             Map<String,Set<String>> sinks=Map.of(
                 "cn/zzydd/ricktechnology/addon/weapon/MuzzleAim",Set.of("aim"),
                 "cn/zzydd/ricktechnology/addon/weapon/LaserPath",Set.of("trace"),
-                "cn/zzydd/ricktechnology/addon/weapon/WeaponDamage",Set.of("boss","laserHit"),
+                "cn/zzydd/ricktechnology/addon/weapon/WeaponDamage",Set.of("laserHit"),
                 "cn/zzydd/ricktechnology/addon/network/AddonNetwork",Set.of("beam","weaponFiring","weaponFired"),
                 "cn/zzydd/ricktechnology/addon/server/FailureFeedback",Set.of("weaponSound"));
             ClassNode node=new ClassNode();new ClassReader(original).accept(node,0);
@@ -324,7 +326,7 @@ public final class WeaponLaserBillingRuntimeTest {
             for(MethodNode method:node.methods)for(AbstractInsnNode instruction:method.instructions)
                 if(instruction instanceof MethodInsnNode call&&call.getOpcode()==Opcodes.INVOKESTATIC
                         &&sinks.getOrDefault(call.owner,Set.of()).contains(call.name)){call.owner=SELF;replaced++;}
-            assert replaced==9:"Unexpected service environment surface: "+replaced;
+            assert replaced==8:"Unexpected service environment surface: "+replaced;
             ClassWriter writer=new ClassWriter(0);node.accept(writer);return writer.toByteArray();
         }
     }

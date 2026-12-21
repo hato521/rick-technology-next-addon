@@ -16,47 +16,49 @@ public final class ConfigFallbackTest {
         try {
             assert AddonConfigFile.read(file).settings().equals(AddonConfigFile.DEFAULTS);
             String generated=Files.readString(file);
-            assert generated.contains("debug = false") && generated.contains("maxBindingsPerPlayer = 256");
+            assert !generated.contains("\ndebug =") && generated.contains("config/rick_technology/log/");
+            testDebugMigration(file);
+            assert generated.contains("moreDebugInfo = false") && generated.contains("maxBindingsPerPlayer = 256");
             assert generated.contains("#Y 轴修正的额外出口精查次数上限，整数 1~128，默认 15。原坐标和快速排除的封闭层不计。");
             assert generated.contains("#Y 轴修正的最大 tick 预算，整数 1~200，默认 20。另有单次 12 毫秒保护，提前截止回退原坐标。");
             assert generated.contains("“释放票据”是指撤销本附属维持区块加载的请求。");
             for (int count:new int[]{1,2,128,255,256}) {
-                Files.writeString(file,"debug = true\nmaxBindingsPerPlayer = "+count+"\n");
+                Files.writeString(file,"moreDebugInfo = true\nmaxBindingsPerPlayer = "+count+"\n");
                 var result=AddonConfigFile.read(file);
                 assert result.failure()==null && result.invalidKeys().isEmpty();
-                assert result.settings().debug() && result.settings().maxBindingsPerPlayer()==count;
+                assert result.settings().moreDebugInfo() && result.settings().maxBindingsPerPlayer()==count;
             }
             for (String invalid:List.of("0","-1","257","2147483648","9223372036854775807","999999999999999999999999",
                     "18446744073709551617","0x10","1.0","nan","inf","true","\"5\"","\"abc\"","[]","{}")) {
-                Files.writeString(file,"debug = true\nmaxBindingsPerPlayer = "+invalid+"\n");
+                Files.writeString(file,"moreDebugInfo = true\nmaxBindingsPerPlayer = "+invalid+"\n");
                 var result=AddonConfigFile.read(file);
                 assert result.failure()==null : invalid;
-                assert result.settings().debug() && result.settings().maxBindingsPerPlayer()==256 : invalid;
+                assert result.settings().moreDebugInfo() && result.settings().maxBindingsPerPlayer()==256 : invalid;
                 assert result.invalidKeys().equals(List.of("maxBindingsPerPlayer")) : invalid;
             }
             for (String invalid:List.of("0","1","\"true\"","\"false\"","\"yes\"","[]","{}","1.5")) {
-                Files.writeString(file,"debug = "+invalid+"\nmaxBindingsPerPlayer = 7\n");
+                Files.writeString(file,"moreDebugInfo = "+invalid+"\nmaxBindingsPerPlayer = 7\n");
                 var result=AddonConfigFile.read(file);
-                assert !result.settings().debug() && result.settings().maxBindingsPerPlayer()==7 : invalid;
-                assert result.invalidKeys().equals(List.of("debug")) : invalid;
+                assert !result.settings().moreDebugInfo() && result.settings().maxBindingsPerPlayer()==7 : invalid;
+                assert result.invalidKeys().equals(List.of("moreDebugInfo")) : invalid;
             }
-            for (String invalid:List.of("debug = abc","debug = TRUE","debug = false\nmaxBindingsPerPlayer = max",
-                    "debug =", "debug = true\ndebug = false",
-                    "[broken", "debug = \"unterminated", "maxBindingsPerPlayer = [1,")) {
+            for (String invalid:List.of("moreDebugInfo = abc","moreDebugInfo = TRUE","moreDebugInfo = false\nmaxBindingsPerPlayer = max",
+                    "moreDebugInfo =", "moreDebugInfo = true\nmoreDebugInfo = false",
+                    "[broken", "moreDebugInfo = \"unterminated", "maxBindingsPerPlayer = [1,")) {
                 Files.writeString(file,invalid);
                 var result=AddonConfigFile.read(file);
                 assert result.failure()!=null : invalid;
                 assert result.settings().equals(AddonConfigFile.DEFAULTS) : invalid;
                 assert Files.readString(file).equals(invalid) : "Broken original must be preserved";
             }
-            Files.writeString(file,"# 保留旧注释 ハト\ndebug = true\n");
-            assert AddonConfigFile.read(file).settings().debug();
+            Files.writeString(file,"# 保留旧注释 ハト\nmoreDebugInfo = true\n");
+            assert AddonConfigFile.read(file).settings().moreDebugInfo();
             String upgraded=Files.readString(file);
             assert upgraded.contains("maxBindingsPerPlayer = 256") && upgraded.contains("# 保留旧注释 ハト");
             AddonConfigFile.read(file);assert Files.readString(file).equals(upgraded);
-            Files.writeString(file,"\ufeffdebug = false\nmaxBindingsPerPlayer = 1\nunknown = 123\n");
+            Files.writeString(file,"\ufeffmoreDebugInfo = false\nmaxBindingsPerPlayer = 1\nunknown = 123\n");
             assert AddonConfigFile.read(file).settings().maxBindingsPerPlayer()==1;
-            Files.writeString(file,"debug = true\n[other]\nmaxBindingsPerPlayer = 8\n");
+            Files.writeString(file,"moreDebugInfo = true\n[other]\nmaxBindingsPerPlayer = 8\n");
             assert AddonConfigFile.read(file).settings().equals(new AddonConfigFile.Settings(true,256,15,20,Set.of(),PreloadMode.WEAK,3,Set.of(),5,15));
             assert !Files.readString(file).contains("maxBindingsPerPlayer = 256"); // Don't append root keys inside a table.
             assert AddonConfigFile.read(directory).settings().equals(AddonConfigFile.DEFAULTS);
@@ -66,6 +68,7 @@ public final class ConfigFallbackTest {
             testModuleOptions(file);
             testDynamicIntervals(file);
             testOverloadIncrement(file);
+            testOwnership(file);
             testHeightOptions(file);
             testHeightPair(file);
             testLoadingOptions(file);
@@ -90,9 +93,9 @@ public final class ConfigFallbackTest {
             assert loaded.settings().modules().fuelExtraUses()==extra&&loaded.settings().modules().fuelCost()==1+extra;
         }
         for(String value:List.of("-1","10001","2147483647","18446744073709551618","1.0","true","\"2\"","[]","{}","0x2")) {
-            Files.writeString(file,"debug = true\nmoduleFuelExtraUses = "+value+"\n");
+            Files.writeString(file,"moreDebugInfo = true\nmoduleFuelExtraUses = "+value+"\n");
             var loaded=AddonConfigFile.read(file);
-            assert loaded.failure()==null&&loaded.settings().debug();
+            assert loaded.failure()==null&&loaded.settings().moreDebugInfo();
             assert loaded.settings().modules().fuelExtraUses()==2&&loaded.settings().modules().fuelCost()==3:value;
             assert loaded.invalidKeys().equals(List.of("moduleFuelExtraUses")):value;
         }
@@ -124,9 +127,9 @@ public final class ConfigFallbackTest {
             var loaded=AddonConfigFile.read(file);assert loaded.invalidKeys().isEmpty()&&loaded.failure()==null;
             assert loaded.settings().modules().periodTicks()==1200L&&!loaded.settings().modules().refillToast();
         }
-        Files.writeString(file,"debug = true\nmoduleRefillMin = 3\nmoduleRefillMax = 2\n");
+        Files.writeString(file,"moreDebugInfo = true\nmoduleRefillMin = 3\nmoduleRefillMax = 2\n");
         var pair=AddonConfigFile.read(file);assert pair.settings().modules().refillMin()==0&&pair.settings().modules().refillMax()==2;
-        assert pair.invalidKeys().equals(List.of("moduleRefillMin/moduleRefillMax"))&&pair.settings().debug();
+        assert pair.invalidKeys().equals(List.of("moduleRefillMin/moduleRefillMax"))&&pair.settings().moreDebugInfo();
         for(String value:List.of("0","-1","10081","1.0","true","\"20\"","18446744073709551636")) {
             Files.writeString(file,"moduleRefillMinutes = "+value+"\n");
             assert AddonConfigFile.read(file).settings().modules().refillMaxIntervalMinutes()==10:value;
@@ -146,7 +149,7 @@ public final class ConfigFallbackTest {
         for(String value:List.of("1","\"false\"","[]")) {
             Files.writeString(file,"moduleRefillToast = "+value+"\n");assert AddonConfigFile.read(file).settings().modules().refillToast();
         }
-        Files.writeString(file,"# keep old options\ndebug = true\npingTeleportSeconds = 900\n");
+        Files.writeString(file,"# keep old options\nmoreDebugInfo = true\npingTeleportSeconds = 900\n");
         var upgraded=AddonConfigFile.read(file);String written=Files.readString(file);
         assert upgraded.settings().modules().equals(cn.zzydd.ricktechnology.addon.config.ModuleOptions.DEFAULTS);
         assert written.contains("moduleRefillToast = true")&&written.contains("moduleRefillMaxIntervalMinutes = 10.0");
@@ -183,8 +186,8 @@ public final class ConfigFallbackTest {
             assert result.settings().modules().periodTicks()==Math.round(Double.parseDouble(value.replace("_",""))*1200):value;
         }
         for(String key:List.of(min,max))for(String value:List.of("0","-1","0.09999999999999999999","10080.0000000000000001","10081","nan","inf","-inf","1e309","1e-999","true","\"2\"","[]","{}","0x2","18446744073709551618")){
-            Files.writeString(file,"debug = true\n"+key+" = "+value+"\n");var result=AddonConfigFile.read(file);
-            assert result.failure()==null&&result.settings().debug():key+"="+value;
+            Files.writeString(file,"moreDebugInfo = true\n"+key+" = "+value+"\n");var result=AddonConfigFile.read(file);
+            assert result.failure()==null&&result.settings().moreDebugInfo():key+"="+value;
             assert result.invalidKeys().equals(List.of(key)):key+"="+value+result.invalidKeys();
             assert result.settings().modules().equals(defaults):key+"="+value;
             assert Files.readString(file).contains(key+" = "+value):"Preserve invalid user input";
@@ -254,15 +257,15 @@ public final class ConfigFallbackTest {
         cases.put("18446744073709551618",114514);cases.put("-18446744073709551618",0);
         cases.put("1e309",114514);cases.put("-1e309",0);
         for(var entry:cases.entrySet()){
-            String original="# 玩家增量\ndebug = true\n"+key+" = "+entry.getKey()+"\n";
+            String original="# 玩家增量\nmoreDebugInfo = true\n"+key+" = "+entry.getKey()+"\n";
             Files.writeString(file,original);var result=AddonConfigFile.read(file);
             assert result.failure()==null&&result.invalidKeys().isEmpty():entry;
-            assert result.settings().debug()&&result.settings().modules().overloadCapacityPerLevel()==entry.getValue():entry;
+            assert result.settings().moreDebugInfo()&&result.settings().modules().overloadCapacityPerLevel()==entry.getValue():entry;
             assert Files.readString(file).contains(key+" = "+entry.getKey()+"\n"):"Preserve user's exact spelling";
         }
         for(String invalid:List.of("true","false","\"2\"","[]","{}","nan","inf","-inf","0x2")){
-            Files.writeString(file,"debug = true\n"+key+" = "+invalid+"\n");var result=AddonConfigFile.read(file);
-            assert result.failure()==null&&result.settings().debug():invalid;
+            Files.writeString(file,"moreDebugInfo = true\n"+key+" = "+invalid+"\n");var result=AddonConfigFile.read(file);
+            assert result.failure()==null&&result.settings().moreDebugInfo():invalid;
             assert result.settings().modules().overloadCapacityPerLevel()==2:invalid;
             assert result.invalidKeys().equals(List.of(key)):invalid;
         }
@@ -296,9 +299,9 @@ public final class ConfigFallbackTest {
         }
         for(String bad:List.of("0","1","14","-15","2147483648","18446744073709551631",
                 "15.0","0x10","true","\"15\"","[]","{}")) {
-            Files.writeString(file,"debug = true\nemergencyFallMinHeight = "+bad+"\n");
+            Files.writeString(file,"moreDebugInfo = true\nemergencyFallMinHeight = "+bad+"\n");
             var result=AddonConfigFile.read(file);
-            assert result.failure()==null&&result.settings().debug();
+            assert result.failure()==null&&result.settings().moreDebugInfo();
             assert result.settings().emergencyFallMinHeight()==15:bad;
             assert result.invalidKeys().equals(List.of("emergencyFallMinHeight")):bad;
             assert Files.readString(file).contains("emergencyFallMinHeight = "+bad);
@@ -312,21 +315,21 @@ public final class ConfigFallbackTest {
     }
     private static void testEmergencyOpening(Path file)throws Exception {
         for(int ticks=1;ticks<=5;ticks++) {
-            Files.writeString(file,"debug = true\nemergencyOpenTicks = "+ticks+"\n");
+            Files.writeString(file,"moreDebugInfo = true\nemergencyOpenTicks = "+ticks+"\n");
             var result=AddonConfigFile.read(file);
             assert result.failure()==null&&result.invalidKeys().isEmpty();
             assert result.settings().emergencyOpenTicks()==ticks;
         }
         for(String bad:List.of("0","-1","6","15","200","2147483648","18446744073709551617",
                 "0x3","3.0","true","\"3\"","\"abc\"","[]","{}")) {
-            Files.writeString(file,"debug = true\nemergencyOpenTicks = "+bad+"\n");
+            Files.writeString(file,"moreDebugInfo = true\nemergencyOpenTicks = "+bad+"\n");
             var result=AddonConfigFile.read(file);
-            assert result.failure()==null&&result.settings().debug();
+            assert result.failure()==null&&result.settings().moreDebugInfo();
             assert result.settings().emergencyOpenTicks()==5:bad;
             assert result.invalidKeys().equals(List.of("emergencyOpenTicks")):bad;
             assert Files.readString(file).contains("emergencyOpenTicks = "+bad):"Do not overwrite user input";
         }
-        Files.writeString(file,"# 保留设置\ndebug = false\npingTeleportSeconds = 900\n");
+        Files.writeString(file,"# 保留设置\nmoreDebugInfo = false\npingTeleportSeconds = 900\n");
         var upgraded=AddonConfigFile.read(file);
         assert upgraded.settings().emergencyOpenTicks()==5&&upgraded.settings().pingTeleportSeconds()==900;
         String text=Files.readString(file);
@@ -347,9 +350,9 @@ public final class ConfigFallbackTest {
             assert Files.readString(file).equals(upgraded);
         }
         for(String bad:List.of("0","-1","901","1.5","true","\"900\"","\"max\"","[]","{}","18446744073709551619","9223372036854775808")) {
-            Files.writeString(file,"debug = true\npingTeleportSeconds = "+bad+"\n");
+            Files.writeString(file,"moreDebugInfo = true\npingTeleportSeconds = "+bad+"\n");
             var result=AddonConfigFile.read(file);
-            assert result.settings().debug()&&result.settings().pingTeleportSeconds()==3:bad;
+            assert result.settings().moreDebugInfo()&&result.settings().pingTeleportSeconds()==3:bad;
             assert result.invalidKeys().equals(List.of("pingTeleportSeconds")):bad;
         }
         Files.writeString(file,"pingTeleportSeconds = broken");
@@ -360,14 +363,14 @@ public final class ConfigFallbackTest {
         for(var option:Map.of("\"弱加载\"",PreloadMode.WEAK,"\"weak\"",PreloadMode.WEAK,
                 "\"强加载\"",PreloadMode.STRONG,"\"strong\"",PreloadMode.STRONG,
                 "false",PreloadMode.OFF,"\"false\"",PreloadMode.OFF).entrySet()) {
-            Files.writeString(file,"debug = true\nemergencyChunkLoading = "+option.getKey()+"\n");
+            Files.writeString(file,"moreDebugInfo = true\nemergencyChunkLoading = "+option.getKey()+"\n");
             var loaded=AddonConfigFile.read(file);
             assert loaded.failure()==null&&loaded.invalidKeys().isEmpty();
             assert loaded.settings().emergencyChunkLoading()==option.getValue();
             assert AddonConfigFile.read(file).settings().equals(loaded.settings());
         }
         for(String invalid:List.of("true","1","-1","1.0","[]","{}","\"off\"","\"STRONG\"","\"其他\"","\"\"")) {
-            Files.writeString(file,"debug = true\nemergencyChunkLoading = "+invalid+"\n");
+            Files.writeString(file,"moreDebugInfo = true\nemergencyChunkLoading = "+invalid+"\n");
             var loaded=AddonConfigFile.read(file);
             assert loaded.settings().emergencyChunkLoading()==PreloadMode.WEAK;
             assert loaded.invalidKeys().equals(List.of("emergencyChunkLoading"));
@@ -379,17 +382,17 @@ public final class ConfigFallbackTest {
         System.out.println("PASS loading config: strong/weak/false, invalid types and names default weak, malformed TOML safe defaults, duplicate-free upgrade");
     }
     private static void testPingBlockOptions(Path file)throws Exception {
-        Files.writeString(file,"debug = true\npingBlockedBlocks = \"water minecraft:stone minecraft:lava minecraft:stone modid:danger BAD:ID\"\n");
+        Files.writeString(file,"moreDebugInfo = true\npingBlockedBlocks = \"water minecraft:stone minecraft:lava minecraft:stone modid:danger BAD:ID\"\n");
         var result=AddonConfigFile.read(file);
-        assert result.failure()==null&&result.settings().debug();
+        assert result.failure()==null&&result.settings().moreDebugInfo();
         assert result.settings().pingBlockedBlocks().equals(Set.of("minecraft:water","minecraft:stone","modid:danger"));
         assert result.invalidKeys().equals(List.of("pingBlockedBlocks:BAD:ID"));
         String upgraded=Files.readString(file);AddonConfigFile.read(file);assert Files.readString(file).equals(upgraded);
         for(String invalid:List.of("15","false","[]","{}","\""+"stone ".repeat(257)+"\"","\""+"a".repeat(8193)+"\"")) {
-            Files.writeString(file,"debug = true\npingTeleportSeconds = 7\npingBlockedBlocks = "+invalid+"\n");
+            Files.writeString(file,"moreDebugInfo = true\npingTeleportSeconds = 7\npingBlockedBlocks = "+invalid+"\n");
             var read=AddonConfigFile.read(file);
             assert read.failure()==null&&read.settings().pingBlockedBlocks().isEmpty();
-            assert read.settings().debug()&&read.settings().pingTeleportSeconds()==7;
+            assert read.settings().moreDebugInfo()&&read.settings().pingTeleportSeconds()==7;
             assert read.invalidKeys().equals(List.of("pingBlockedBlocks"));
         }
         Files.writeString(file,"pingBlockedBlocks = \"air cave_air void_air\"\n");
@@ -403,15 +406,34 @@ public final class ConfigFallbackTest {
         }
         Files.writeString(file,"pingBlockedBlocks = \"air cave_air\"\n");
         assert AddonConfigFile.read(file).settings().pingBlockedBlocks().isEmpty();
-        Files.writeString(file,"# old flat config\ndebug = false\npingTeleportSeconds = 3\n");
+        Files.writeString(file,"# old flat config\nmoreDebugInfo = false\npingTeleportSeconds = 3\n");
         AddonConfigFile.read(file);String expanded=Files.readString(file);
         assert expanded.contains("pingBlockedBlocks = \"\"")&&expanded.contains("熔岩（含流动熔岩）内置锁死");
         AddonConfigFile.read(file);assert Files.readString(file).equals(expanded);
         Files.writeString(file,"pingBlockedBlocks = water\n");assert AddonConfigFile.read(file).settings().equals(AddonConfigFile.DEFAULTS);
         System.out.println("PASS ping blacklist config: locked lava and allowed air/cave-air, void-air opt-in only, bare/full IDs, player text retained, water retained, types/limits/malformed TOML defaults, duplicate-free upgrade");
     }
+    private static void testOwnership(Path file)throws Exception{
+        // Never insert root defaults into an array of tables or an inline table.
+        for(String extra:List.of("[[custom]]\na = 1\n","custom = [{ a = 1 }]\n","[custom]\na = 1\n")){
+            String input="moreDebugInfo = true\n"+extra;
+            Files.writeString(file,input);
+            for(int i=0;i<3;i++){
+                var result=AddonConfigFile.read(file);
+                assert result.failure()==null&&result.settings().moreDebugInfo();
+                assert Files.readString(file).equals(input);
+            }
+        }
+        String extra="custom-extra = 9\n";
+        Files.writeString(file,"parallelNetherBridgeWidth = 51 # keep this note\n"+extra);
+        var loaded=AddonConfigFile.read(file);
+        assert loaded.failure()==null&&loaded.rewriteIssue()==null;
+        String revised=Files.readString(file);
+        assert !revised.contains("parallelNetherBridgeWidth = 51")&&revised.contains(extra)&&revised.contains("# keep this note");
+        assert AddonConfigFile.read(file).failure()==null&&Files.readString(file).equals(revised);
+    }
     private static void testHeightOptions(Path file) throws Exception {
-        Files.writeString(file,"debug = true\nySearchMaxAttempts = 128\nySearchMaxTicks = 200\nySafeBlocks = \"cobblestone minecraft:water minecraft:air minecraft:lava modid:floor modid:floor BAD:ID\"\n");
+        Files.writeString(file,"moreDebugInfo = true\nySearchMaxAttempts = 128\nySearchMaxTicks = 200\nySafeBlocks = \"cobblestone minecraft:water minecraft:air minecraft:lava modid:floor modid:floor BAD:ID\"\n");
         var loaded=AddonConfigFile.read(file);
         assert loaded.settings().ySearchMaxAttempts()==128&&loaded.settings().ySearchMaxTicks()==200;
         assert loaded.settings().ySafeBlocks().equals(Set.of("minecraft:cobblestone","modid:floor"));
@@ -426,13 +448,13 @@ public final class ConfigFallbackTest {
         assert AddonConfigFile.read(file).settings().ySafeBlocks().isEmpty();
         Files.writeString(file,"ySafeBlocks = \""+"a".repeat(8193)+"\"\n");
         assert AddonConfigFile.read(file).settings().ySafeBlocks().isEmpty();
-        Files.writeString(file,"debug = true\nySearchMaxAttempts = 8\n");
+        Files.writeString(file,"moreDebugInfo = true\nySearchMaxAttempts = 8\n");
         AddonConfigFile.read(file);
         assert AddonConfigFile.read(file).settings().ySearchMaxAttempts()==8;
         System.out.println("PASS Y config: bounded attempts/ticks, malformed types and overflow, ID normalization, locked air/water, lava excluded, token/length limits, duplicate-free upgrade");
     }
     private static void testReload(Path file) throws Exception {
-        Files.writeString(file,"debug = true\nmaxBindingsPerPlayer = 10\n");
+        Files.writeString(file,"moreDebugInfo = true\nmaxBindingsPerPlayer = 10\n");
         var bad=new CompletableFuture<AddonConfigFile.Settings>();
         var good=new CompletableFuture<AddonConfigFile.Settings>();
         try (var watcher=new ConfigWatcher(file,() -> {
@@ -440,10 +462,10 @@ public final class ConfigFallbackTest {
                 if (result.failure()!=null) bad.complete(result.settings());
                 if (result.settings().maxBindingsPerPlayer()==3) good.complete(result.settings());
             },error -> { bad.completeExceptionally(error);good.completeExceptionally(error); })) {
-            Files.writeString(file,"debug = not_a_boolean");
+            Files.writeString(file,"moreDebugInfo = not_a_boolean");
             assert bad.get(10,TimeUnit.SECONDS).equals(AddonConfigFile.DEFAULTS);
             Path replacement=file.resolveSibling("editor-save.tmp");
-            Files.writeString(replacement,"debug = true\nmaxBindingsPerPlayer = 3\n");
+            Files.writeString(replacement,"moreDebugInfo = true\nmaxBindingsPerPlayer = 3\n");
             Files.move(replacement,file,StandardCopyOption.REPLACE_EXISTING);
             assert good.get(10,TimeUnit.SECONDS).equals(new AddonConfigFile.Settings(true,3,15,20,Set.of(),PreloadMode.WEAK,3,Set.of(),5,15));
         }
@@ -456,13 +478,13 @@ public final class ConfigFallbackTest {
             assert result.settings().ySearchMaxAttempts()==pair[0]&&result.settings().ySearchMaxTicks()==pair[1];
         }
         for (int[] pair:new int[][]{{17,1},{36,20},{128,1},{128,112}}) {
-            String original="# 玩家注释\ndebug = true\nmaxBindingsPerPlayer = 7\npingTeleportSeconds = 120\n"
+            String original="# 玩家注释\nmoreDebugInfo = true\nmaxBindingsPerPlayer = 7\npingTeleportSeconds = 120\n"
                 +"ySearchMaxAttempts = "+pair[0]+"\nySearchMaxTicks = "+pair[1]+"\n";
             Files.writeString(file,original);
             var result=AddonConfigFile.read(file);
             assert result.failure()==null&&result.invalidKeys().equals(List.of(AddonConfigFile.HEIGHT_PAIR_KEY));
             assert result.settings().ySearchMaxAttempts()==15&&result.settings().ySearchMaxTicks()==20;
-            assert result.settings().debug()&&result.settings().maxBindingsPerPlayer()==7&&result.settings().pingTeleportSeconds()==120;
+            assert result.settings().moreDebugInfo()&&result.settings().maxBindingsPerPlayer()==7&&result.settings().pingTeleportSeconds()==120;
             String upgraded=Files.readString(file);
             for(String line:original.split("\n"))assert upgraded.contains(line+"\n"):"Do not replace player values or custom comments";
             assert upgraded.contains("“释放票据”是指撤销本附属维持区块加载的请求。");
@@ -476,6 +498,33 @@ public final class ConfigFallbackTest {
         assert invalid.settings().ySearchMaxAttempts()==15&&invalid.settings().ySearchMaxTicks()==20;
         assert invalid.invalidKeys().equals(List.of("ySearchMaxTicks",AddonConfigFile.HEIGHT_PAIR_KEY));
         System.out.println("PASS Y config coupling: attempts <= ticks + 15, boundary/excess, 128 attempts with 1 tick defaults both, large budgets allowed, other settings preserved, idempotent comment upgrade");
+    }
+    private static void testDebugMigration(Path file)throws Exception {
+        for (String old : List.of("debug", "\"debug\"", "'debug'")) {
+            String source="\ufeff# 自定义\r\n"+old+"  =  true  # old value\r\n";
+            Files.writeString(file, source);
+            var result=AddonConfigFile.read(file);
+            assert result.settings().moreDebugInfo() && result.rewriteIssue()==null;
+            String once=Files.readString(file);
+            assert once.startsWith("\ufeff# 自定义\r\n"+old.replace("debug","moreDebugInfo")+"  =  true  # old value\r\n");
+            assert AddonConfigFile.read(file).settings().moreDebugInfo() && Files.readString(file).equals(once);
+        }
+        for (String value:List.of("false","7")) {
+            Files.writeString(file,"debug = true # old\nmoreDebugInfo = "+value+" # new\n");
+            var result=AddonConfigFile.read(file);
+            assert !result.settings().moreDebugInfo() && result.rewriteIssue()==null;
+            assert result.invalidKeys().contains("moreDebugInfo")==value.equals("7");
+            String text=Files.readString(file);
+            assert !text.contains("\ndebug =") && text.contains("# old") && text.contains("# new");
+            assert !AddonConfigFile.read(file).settings().moreDebugInfo() && Files.readString(file).equals(text);
+        }
+        String table="debug = true\n[foreign]\nmoreDebugInfo = false\n";
+        Files.writeString(file,table);
+        assert AddonConfigFile.read(file).settings().moreDebugInfo() && Files.readString(file).equals(table);
+        String literal="note = \"\"\"\ndebug = true\n\"\"\"\n";
+        Files.writeString(file,literal);
+        assert !AddonConfigFile.read(file).settings().moreDebugInfo() && Files.readString(file).contains(literal);
+        System.out.println("PASS moreDebugInfo migration: quoted keys, BOM/CRLF, comments, repeated loads, invalid and conflicting keys, foreign tables and multiline literals");
     }
     private static void testCommentLayout(Path file)throws Exception {
         Files.delete(file);AddonConfigFile.read(file);

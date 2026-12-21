@@ -22,7 +22,7 @@ public final class DiceBilling {
 
     public static Prize draw(IntSupplier die) {
         int first=die.getAsInt();
-        if (first<=3) return Prize.PAY;
+        if (first<=4) return Prize.PAY;
         if (first<=5) return Prize.FREE;
         int second=die.getAsInt();
         if (second<=3) return Prize.QUARTER;

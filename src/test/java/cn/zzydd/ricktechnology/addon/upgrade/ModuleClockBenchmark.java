@@ -93,7 +93,7 @@ public final class ModuleClockBenchmark {
     public static void main(String[] args)throws Exception {
         if(!CPU.isCurrentThreadCpuTimeSupported())throw new IllegalStateException("Current thread CPU time unavailable");
         CPU.setThreadCpuTimeEnabled(true);
-        SharedConstants.tryDetectVersion();Bootstrap.bootStrap();Diagnostics.setDebug(false);
+        SharedConstants.tryDetectVersion();Bootstrap.bootStrap();cn.zzydd.mcmod.rick_technology.Diagnostics.setDebug(false);
         var config=com.electronwill.nightconfig.core.CommentedConfig.inMemory();
         cn.zzydd.mcmod.rick_technology.config.ServerConfig.SPEC.correct(config);
         cn.zzydd.mcmod.rick_technology.config.ServerConfig.SPEC.setConfig(config);

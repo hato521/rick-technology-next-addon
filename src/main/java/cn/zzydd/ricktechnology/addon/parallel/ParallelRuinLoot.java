@@ -1,5 +1,6 @@
 package cn.zzydd.ricktechnology.addon.parallel;
 
+import cn.zzydd.ricktechnology.addon.api.CabinetFinds;
 import cn.zzydd.mcmod.rick_technology.registry.ModItems;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
 import cn.zzydd.ricktechnology.addon.config.AddonConfig;
@@ -119,6 +120,11 @@ public final class ParallelRuinLoot {
         boolean eraser=researchEraser(profile,state.getLong("seed"));
         var inventory=contents(container.getContainerSize(),random,rare,profile,reward,profile.nether()&&state.getBoolean("scrap"),
                 laboratoryReward,eraser?ResearchItems.eraser():ItemStack.EMPTY);
+        // 只用废弃实验室现成的空位，不覆盖普通物资、研究品或第三方奖励。
+        if(profile==ParallelRuinLootProfile.DERELICT_LABORATORY){
+            var shell=CabinetFinds.roll(CabinetFinds.Source.LABORATORY,state.getLong("seed")^0x4C41424CL);
+            if(!shell.isEmpty())for(int i=0;i<inventory.size();i++)if(inventory.get(i).isEmpty()){inventory.set(i,shell);break;}
+        }
         var saved=container.saveWithFullMetadata();saved.remove("LootTable");saved.remove("LootTableSeed");
         ContainerHelper.saveAllItems(saved,inventory);
         var savedState=source(saved.getCompound("ForgeData"));

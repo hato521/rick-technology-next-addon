@@ -7,23 +7,23 @@ import java.nio.file.*;
 /** Config and pure billing contract; transformed ItemStack coverage is in PortalFluidBillingIntegrationTest. */
 public final class WeaponConfigFuelTest {
     public static void main(String[] args)throws Exception{
-        laserCosts();config();laserLinkage();pressureConfig();armorConfig();meter();
+        laserCosts();config();balanceConfig();laserLinkage();pressureConfig();armorConfig();meter();
         System.out.println("PASS weapon options: reference laser percentage-point linkage and preserved config text, exact 80% costs for default/custom multipliers and bounded stages, 0..100 pressure/1..1200 hit bounds, strict armor flag, boss clamp/stages/IDs, legacy extension, fractional fuel carry and failed-charge immutability");
     }
     private static void laserCosts(){
         var w=WeaponOptions.DEFAULTS;
-        double[] expected={.0748,.07744,.08008,.08272,.08536,.088,.09064};
+        double[] expected={.05984,.061952,.064064,.066176,.068288,.0704,.072512};
         for(int stage=0;stage<expected.length;stage++){
             near(w.laserFluidCostForStage(stage),expected[stage]);
             double oldCost=w.singleFluidCost()/w.singleIntervalTicks()*w.laserFluidMultiplier()*(.85+.03*stage);
             near(w.laserFluidCostForStage(stage)/oldCost,.8);
             if(stage>0)assert w.laserFluidCostForStage(stage)>w.laserFluidCostForStage(stage-1);
         }
-        near(w.laserFluidCostForStage(-1),.0748);near(w.laserFluidCostForStage(7),.09064);
-        near(w.laserFluidCostForStage(Integer.MAX_VALUE),.09064);
+        near(w.laserFluidCostForStage(-1),.05984);near(w.laserFluidCostForStage(7),.072512);
+        near(w.laserFluidCostForStage(Integer.MAX_VALUE),.072512);
         var fractionPriced = new WeaponOptions(.3,.3,.5,.2,1.1,.4,WeaponOptions.BUILTIN_BOSSES,2,20,6);
         assert fractionPriced.projectileFluidCost(false) == 1 : "Single projectile uses one whole charge";
-        assert fractionPriced.projectileFluidCost(true) == 2 : "Blast rounds its total 0.3 x 5 price once";
+        assert fractionPriced.projectileFluidCost(true) == 2 : "Blast rounds its total 0.3 x 4 price once";
         near(fractionPriced.laserFluidCostForStage(0), .02244);
         var custom=new WeaponOptions(.3,2,.51,.2,2.2,.4,WeaponOptions.BUILTIN_BOSSES,2,1,100);
         assert custom.singleIntervalTicks()==11;
@@ -42,7 +42,39 @@ public final class WeaponConfigFuelTest {
             whole-=meter.advanceUses(w.laserFluidCostForStage(6));
             if(tick%17==0)meter=new PortalFluidMeter(meter.remainder(),meter.fractionalUnit());
         }
-        near(whole+(meter.remainder()+meter.fractionalUnit())/10000.0,23.36);
+        near(whole+(meter.remainder()+meter.fractionalUnit())/10000.0,41.488);
+    }
+    private static void balanceConfig()throws Exception{
+        var w=WeaponOptions.DEFAULTS;
+        assert w.weaponUseBossTag()&&w.blastFluidMultiplier()==4&&w.projectileFluidCost(true)==4;
+        near(w.laserFluidMultiplier(),.88);near(w.highHealthScaling(),.8);
+        for(double[] sample:new double[][]{{20,6},{40,12},{41,12.24},{100,26.4},{500,122.4},{2000,482.4}})
+            near(w.ordinaryHealth(sample[0])*w.singleDamage(),sample[1]);
+        Path file=Files.createTempFile("rtaddon-weapon-config-", ".toml");
+        try{
+            String old="laserFluidMultiplier = 1.10 # retain\n";
+            Files.writeString(file,old+"highHealthScaling=0\nweaponUseBossTag=false\nblastFluidMultiplier=100\nsingleShotFluidCost=0.14\n");
+            var result=AddonConfigFile.read(file);w=result.settings().weapons();
+            assert result.invalidKeys().isEmpty()&&!w.weaponUseBossTag()&&w.ordinaryHealth(2000)==40;
+            assert w.projectileFluidCost(true)==14&&w.projectileFluidCost(false)==1;
+            near(w.laserFluidMultiplier(),1.1);
+            String upgraded=Files.readString(file);assert upgraded.contains(old);
+            assert upgraded.indexOf("highHealthScaling=")>upgraded.indexOf("singleShotDamage =");
+            assert upgraded.indexOf("weaponUseBossTag=")>upgraded.indexOf("bossEntityIds =");
+            assert upgraded.indexOf("blastFluidMultiplier=")<upgraded.indexOf("blastInnerRadius =");
+            AddonConfigFile.read(file);assert Files.readString(file).equals(upgraded);
+            Files.writeString(file,"highHealthScaling=1\nblastFluidMultiplier=1\n");
+            w=AddonConfigFile.read(file).settings().weapons();
+            assert w.projectileFluidCost(true)==1&&w.ordinaryHealth(2000)==2000;
+            for(String[] bad:new String[][]{{"0","-0.01","1"},{"101","1.01","\"true\""},{"1.5","\"0.8\"","0"},
+                {"18446744073709551620","nan","\"false\""}}){
+                Files.writeString(file,"blastFluidMultiplier="+bad[0]+"\nhighHealthScaling="+bad[1]+"\nweaponUseBossTag="+bad[2]+"\n");
+                result=AddonConfigFile.read(file);
+                assert result.failure()==null&&result.invalidKeys().containsAll(java.util.List.of(
+                    "blastFluidMultiplier","highHealthScaling","weaponUseBossTag")):result;
+                assert result.settings().weapons().equals(WeaponOptions.DEFAULTS);
+            }
+        }finally{Files.deleteIfExists(file);}
     }
     private static void pressureConfig()throws Exception{
         Path file=Files.createTempFile("rtaddon-pressure-", ".toml");

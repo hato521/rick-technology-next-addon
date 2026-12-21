@@ -7,6 +7,11 @@ public record Study(int earned,int choices,int usedFree,boolean automatic) {
     public static final Study EMPTY=new Study(0,0,0,true);
     public static final int RETURN=1, LAB=2, SURVEY=4;
 
+    /** Only a successful expedition settlement can submit a survey. Citadel customs is not home. */
+    public static int returnAwards(boolean home,boolean surveyed){
+        return (home?RETURN:0)|(surveyed?SURVEY:0);
+    }
+
     public static Study read(CompoundTag tag){
         int mask=tag.getInt("earned")&7, bits=0, available=Integer.bitCount(mask);
         // An out-of-range choice never grants a fourth point or access to the other branch.

@@ -1,6 +1,8 @@
 package cn.zzydd.ricktechnology.addon.weapon;
 
 import cn.zzydd.ricktechnology.addon.phase.VoidAccess;
+import cn.zzydd.ricktechnology.addon.config.PhaseSpeed;
+import cn.zzydd.ricktechnology.addon.phase.PhaseSpeedSample;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,6 +30,10 @@ public final class WeaponMovementTest {
         public boolean rtaddon$weaponFiring(){return fire;}
         public void rtaddon$weaponFiring(boolean value){fire=value;}
         public byte rtaddon$voidMode(){return phase;}public void rtaddon$voidMode(byte value){phase=value;}
+        PhaseSpeedSample sample;
+        long now;
+        public void rtaddon$voidSpeed(PhaseSpeedSample value){sample=value;}
+        public double rtaddon$voidReduction(){return sample.reduction(now,wall);}
         public boolean rtaddon$voidWall(){return wall;}public void rtaddon$voidWall(boolean value){wall=value;}
         public int rtaddon$voidDepth(){return 8;}public void rtaddon$voidDepth(int value){}
         public boolean rtaddon$voidBound(){return false;}public void rtaddon$voidBound(boolean value){}
@@ -48,7 +54,20 @@ public final class WeaponMovementTest {
         p.abilities.flying=true;close(WeaponMovement.acceleration(p,.1f),.1);p.abilities.flying=false;
         p.flight=true;close(WeaponMovement.acceleration(p,.1f),.1);p.flight=false;
         p.passenger=true;close(WeaponMovement.acceleration(p,.1f),.1);p.passenger=false;
-        p.phase=1;close(WeaponMovement.acceleration(p,.1f),.05);
+        var id=java.util.UUID.randomUUID();
+        p.phase=1;
+        p.rtaddon$voidSpeed(PhaseSpeedSample.capture(id,0,0,false,PhaseSpeed.DEFAULTS));
+        close(WeaponMovement.acceleration(p,.1f),.09); // initial boost with active ground firing
+        WeaponMovement.firing(p,false);
+        close(WeaponMovement.acceleration(p,.135f),.162); // TransitBonus multiplicative
+        p.wall=true;close(WeaponMovement.acceleration(p,.1f),.11);
+        p.now=50;close(WeaponMovement.acceleration(p,.1f),.10);
+        p.now=100;close(WeaponMovement.acceleration(p,.1f),.09);
+        p.wall=false;close(WeaponMovement.acceleration(p,.1f),.10);
+        p.now=150;close(WeaponMovement.acceleration(p,.1f),.09);
+        p.now=200;close(WeaponMovement.acceleration(p,.1f),.08);
+        WeaponMovement.firing(p,true);
+        close(WeaponMovement.acceleration(p,.1f),.05);
         p.slow=new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,200,1);
         close(WeaponMovement.acceleration(p,.07f),.02); // 30% Slowness II + 20% void + 30% firing = 80%
         p.wall=true;close(WeaponMovement.acceleration(p,.07f),.01); // wall void 30%, summed 90%
@@ -73,7 +92,7 @@ public final class WeaponMovementTest {
         WeaponMovement.firing(p,false);close(WeaponMovement.acceleration(p,.13f),.13);
         p.slow=new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,200,1);
         close(WeaponMovement.acceleration(p,.07f),.07);
-        System.out.println("PASS weapon movement: accepted ground firing 30%, native Player air/sprint/flight acceleration with Slowness II/VII, water/lava floor firing, idle/gliding/riding exemptions, additive ground void20/wall30/SlownessII30, zero floor, unrelated boosts and stop restoration; native Mixin wiring checked separately");
+        System.out.println("PASS weapon movement: phase +20 to -20, wall -10, momentum x1.62, accepted ground firing 30%, native Player air/sprint/flight acceleration with Slowness II/VII, water/lava floor firing, idle/gliding/riding exemptions, additive ground void20/wall30/SlownessII30, zero floor, unrelated boosts and stop restoration; native Mixin wiring checked separately");
     }
     private static void close(double value,double expected){assert Math.abs(value-expected)<1e-7:value+" != "+expected;}
 }

@@ -1,7 +1,8 @@
 package cn.zzydd.ricktechnology.addon;
 
-import cn.zzydd.ricktechnology.addon.logging.AddonFileLog;
-import cn.zzydd.ricktechnology.addon.logging.GameLogBridge;
+import cn.zzydd.mcmod.rick_technology.logging.ModFileLog;
+import cn.zzydd.mcmod.rick_technology.logging.GameLogBridge;
+import cn.zzydd.mcmod.rick_technology.api.RickDiagnostics;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LoggerContext;
@@ -16,13 +17,14 @@ public final class AddonFileLogTest {
     private static final Path RESULT=Path.of("build/test-addon-logs.result.txt");
     public static void main(String[] args) throws Exception {
         Files.writeString(RESULT,"");
+        Diagnostics.initialize();
         Path directory=Files.createTempDirectory("rick-addon-log-test-");
         LoggerContext global=(LoggerContext)LogManager.getContext(false);
         var originalConfig=global.getConfiguration();
         try {
             Clock fixed=Clock.fixed(Instant.parse("2026-09-23T14:15:36Z"),ZoneOffset.ofHours(9));
             Path first;
-            try (AddonFileLog file=AddonFileLog.open(directory,"client",false,fixed)) {
+            try (ModFileLog file=ModFileLog.open(directory,"client",false,fixed)) {
                 first=file.file();
                 assert first.getFileName().toString().equals("2026_09_23_23-15-36.log");
                 var logger=file.logger();
@@ -48,7 +50,7 @@ public final class AddonFileLogTest {
                 assert contents.contains("DEBUG_DETAIL ハト 中文") && contents.contains("WARN_RECOVERABLE");
                 assert contents.contains("INFO_WORK") && contents.contains("Caused by:");
                 assert contents.lines().filter(line -> line.contains("CONCURRENT_")).count()==400;
-                try (AddonFileLog second=AddonFileLog.open(directory,"server",true,fixed)) {
+                try (ModFileLog second=ModFileLog.open(directory,"server",true,fixed)) {
                     assert !second.file().equals(first);
                     assert second.file().getFileName().toString().equals("2026_09_23_23-15-36-2.log");
                     second.logger().info("SERVER_ONLY");
@@ -56,28 +58,28 @@ public final class AddonFileLogTest {
                     assert Files.readString(second.file()).contains("SERVER_ONLY");
                 }
                 String payload="x".repeat(16_384);
-                for (int i=0;i<400;i++) logger.info("ROLLOVER_"+i+" "+payload);
+                for (int i=0;i<570;i++) logger.info("ROLLOVER_"+i+" "+payload);
                 logger.info("LAST_ROLLOVER_EVENT");
             }
             try (var paths=Files.list(directory)) {
                 var archives=paths.filter(path -> path.getFileName().toString().contains("-part-")).toList();
-                assert archives.size()==AddonFileLog.ARCHIVES;
-                for (Path path:archives) assert Files.size(path)<1_048_576+32_768;
+                assert archives.size()==ModFileLog.ARCHIVES;
+                for (Path path:archives) assert Files.size(path)>=2_097_152 && Files.size(path)<2_097_152+32_768;
             }
             assert Files.readString(first).contains("LAST_ROLLOVER_EVENT");
-            try (AddonFileLog restarted=AddonFileLog.open(directory,"client",true,fixed)) {
+            try (ModFileLog restarted=ModFileLog.open(directory,"client",true,fixed)) {
                 assert !restarted.file().equals(first);restarted.logger().info("NEW_SESSION");
                 assert !Files.readString(first).contains("NEW_SESSION");
             }
             testGameBridge(directory);
             // Quiet mode must return before constructing the formatted message.
-            Diagnostics.setDebug(false);
+            cn.zzydd.mcmod.rick_technology.Diagnostics.setDebug(false);
             Object forbidden=new Object() { public String toString() { throw new AssertionError("Quiet log formatted"); } };
             Diagnostics.info("QUIET_FORMAT_CHECK","value",forbidden);
             Diagnostics.warn("QUIET_FORMAT_CHECK","value",forbidden);
             Diagnostics.debug("QUIET_FORMAT_CHECK","value",forbidden);
             Path invalid=directory.resolve("not-a-directory");Files.writeString(invalid,"sentinel");
-            Diagnostics.initialize(invalid,"client"); // logs failure without throwing into gameplay
+            cn.zzydd.mcmod.rick_technology.Diagnostics.initialize(invalid,"client"); // logs failure without throwing into gameplay
             assert Files.readString(invalid).equals("sentinel");
             assert global.getConfiguration()==originalConfig;
             record("PASS addon logs: timestamp/collision safety, debug toggle, ERROR/FATAL retention, UTF-8, full stacks, concurrent writes, rollover, separate sessions, quiet-mode formatting gate, I/O fallback");
@@ -89,7 +91,7 @@ public final class AddonFileLogTest {
     }
     private static void testGameBridge(Path directory) throws Exception {
         LoggerContext game=new LoggerContext("SyntheticGameContext");
-        try (AddonFileLog file=AddonFileLog.open(directory.resolve("bridge"),"client",false)) {
+        try (ModFileLog file=ModFileLog.open(directory.resolve("bridge"),"client",false)) {
             configureGame(game,directory.resolve("game.log"));
             var config=game.getConfiguration();var rootLevel=game.getRootLogger().getLevel();
             Throwable addon=new RuntimeException("addon failure");
@@ -100,7 +102,7 @@ public final class AddonFileLogTest {
             Throwable injected=new RuntimeException("injected failure");
             injected.setStackTrace(new StackTraceElement[]{new StackTraceElement(
                 "cn.zzydd.mcmod.rick_technology.network.ModNetworking","handler$rtaddon$fireScope","ModNetworking.java",1)});
-            try (GameLogBridge bridge=new GameLogBridge(game,false,event -> {
+            try (GameLogBridge bridge=new GameLogBridge(game,false,(sources,event) -> {
                 file.logger().log(event.getLevel(),event.getMessage().getFormattedMessage(),event.getThrown());
                 if (event.getMessage().getFormattedMessage().equals("rick_technology_addon RECURSION_TRIGGER"))
                     game.getLogger("minecraft").error("rick_technology_addon RECURSION_INNER");

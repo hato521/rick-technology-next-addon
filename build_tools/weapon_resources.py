@@ -79,8 +79,9 @@ def verify(root):
     assert len([name for name in particle_textures if name.startswith('rick_technology_addon:')]) == 20
     assert len([name for name in particle_textures if name.startswith('minecraft:')]) in (0, 8)
     shaders = list((assets / 'shaders/core').glob('*.json'))
-    assert len(shaders) == 1
-    shader = json.loads(shaders[0].read_text())
-    reference(shader['vertex'], 'shaders/core', '.vsh')
-    reference(shader['fragment'], 'shaders/core', '.fsh')
+    assert {p.stem for p in shaders} == {'rendertype_particle_soft', 'phase_actor'}
+    for path in shaders:
+        shader = json.loads(path.read_text())
+        reference(shader['vertex'], 'shaders/core', '.vsh')
+        reference(shader['fragment'], 'shaders/core', '.fsh')
     return f'PASS weapon resources: {len(locked)} hash-pinned assets/licenses, 11 weapon Vorbis sounds plus complete mono failure clip (44100 Hz / 101376 frames), {len(particle_textures)} resolved particle texture references, scoped shader stages; geometry/animation verified separately, no GPU/audio playback claimed'

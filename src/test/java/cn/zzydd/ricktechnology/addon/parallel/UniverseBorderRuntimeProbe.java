@@ -172,6 +172,10 @@ public final class UniverseBorderRuntimeProbe {
         var stack = new ItemStack(ModItems.RICK_PORTAL_GUN.get());
         UniverseAsyncTravelRuntimeProbe.installAnchor(stack);
         owner.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        // Discovery checks the full opening quote before border admission. This fake opener never pays.
+        var tier = ModItems.RICK_PORTAL_GUN.get().tier();
+        PortalGunData.setEnergy(stack, Integer.MAX_VALUE, tier);
+        PortalGunData.setFluid(stack, 8, tier);
         var requested = new PortalGunData.Target(x, 240, z, UniverseTravel.discovery(false), false);
         PlayerPortalTarget.save(owner, requested, PlayerPortalTarget.distance(owner));
         int before = runtime.catalog().all().size();
@@ -190,6 +194,8 @@ public final class UniverseBorderRuntimeProbe {
         require(actual.dimension().equals(allowed ? entry.dimension() : requested.dimension()),
             "Rejected discovery leaves the gun's discovery target unchanged" + location);
         if (allowed) {
+            require(runtime.catalog().openingUses(entry.id()) == 8 && !runtime.catalog().canShare(entry.id()),
+                "A synthetic OPENED result never settles a first portal");
             runtime.validate(owner, entry.id(), x - 1448, z - 1448);
             runtime.validate(owner, entry.id(), x + 1447, z + 1447);
             rejectBorder(() -> runtime.validate(owner, entry.id(), x - 1449, z));

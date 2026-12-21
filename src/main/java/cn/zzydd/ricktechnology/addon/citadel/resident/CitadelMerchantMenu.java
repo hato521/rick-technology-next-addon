@@ -12,6 +12,7 @@ import net.minecraft.world.inventory.MerchantMenu;
 public final class CitadelMerchantMenu extends MerchantMenu {
     private final CitadelResident resident;
     private RescueTrade.View view;
+    private FieldPassage passage;
     private long browseAt = Long.MAX_VALUE;
     private int browseChance;
     private boolean browseHit;
@@ -29,6 +30,33 @@ public final class CitadelMerchantMenu extends MerchantMenu {
         setSelectionHint(-1); // Re-evaluate any deposited inputs against the replacement rows.
         buyer.sendMerchantOffers(containerId, view.offers(), 1, resident.getVillagerXp(), resident.showProgressBar(), resident.canRestock());
         broadcastChanges();
+        offerPassage(buyer);
+    }
+
+    private void offerPassage(ServerPlayer buyer) {
+        passage = FieldPassage.offer(resident,buyer,containerId);
+    }
+
+    public void requestPassage(ServerPlayer player, long nonce) {
+        if (passage == null || !passage.matches(nonce) || !resident.ownsTrade(player, this)) return;
+        // Vanilla would return a deposited payment to the ground if the inventory was full.
+        if (!getCarried().isEmpty() || !getSlot(0).getItem().isEmpty() || !getSlot(1).getItem().isEmpty()) {
+            FieldPassage.notice(player, "empty_inputs");
+            return;
+        }
+        var accepted = passage;
+        if (!accepted.validOrder() || !accepted.samePrice()) {
+            offerPassage(player);
+            FieldPassage.notice(player, passage == null ? "unavailable" : "requote");
+            return;
+        }
+        if (!accepted.affordable()) {
+            FieldPassage.notice(player, "missing", accepted.price());
+            return;
+        }
+        passage = null;
+        player.closeContainer();
+        accepted.open();
     }
 
     @Override public boolean stillValid(net.minecraft.world.entity.player.Player player) {
@@ -36,6 +64,7 @@ public final class CitadelMerchantMenu extends MerchantMenu {
     }
 
     void opened(ServerLevel level) {
+        if (resident.getTradingPlayer() instanceof ServerPlayer buyer) offerPassage(buyer);
         resident.voice.say(resident, level, ResidentVoiceCue.TRADE_OPEN);
         scheduleBrowse(level.getGameTime());
     }
@@ -63,6 +92,9 @@ public final class CitadelMerchantMenu extends MerchantMenu {
 
     void traded(ServerLevel level, ServerPlayer buyer, MerchantOffer offer) {
         if (offer == view.rescueRow()) RescueTrade.sold(resident, buyer);
+        // Ordinary trades update this resident's gossip first. Requote the named
+        // buyer, including a rescue gun purchase, and invalidate the previous nonce.
+        offerPassage(buyer);
         if (!offer.isOutOfStock() && cn.zzydd.ricktechnology.addon.citadel.trade.CitadelTradeOffers.prepareBottle(offer, resident.getRandom())) {
             buyer.sendMerchantOffers(containerId, view.offers(), 1, resident.getVillagerXp(), resident.showProgressBar(), resident.canRestock());
         }

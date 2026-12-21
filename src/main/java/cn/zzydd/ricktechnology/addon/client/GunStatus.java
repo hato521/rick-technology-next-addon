@@ -5,12 +5,23 @@ import cn.zzydd.mcmod.rick_technology.client.api.RickTechnologyClientApi.GunRead
 import cn.zzydd.mcmod.rick_technology.client.api.RickTechnologyClientApi.GunGlyph;
 import cn.zzydd.mcmod.rick_technology.client.api.RickTechnologyClientApi.ScreenPriority;
 import cn.zzydd.ricktechnology.addon.server.RefundService;
+import cn.zzydd.ricktechnology.addon.server.AddonGunDisplay;
+import cn.zzydd.ricktechnology.addon.phase.PhaseReadout;
+import net.minecraft.resources.ResourceLocation;
 import cn.zzydd.ricktechnology.addon.upgrade.ModuleStore;
 import cn.zzydd.ricktechnology.addon.weapon.WeaponMode;
 import net.minecraft.world.item.ItemStack;
 
 /** GunScreenState requests only synchronized item state. No identity is allocated for rendering. */
 final class GunStatus implements RickTechnologyClientApi.GunAppearance {
+    private static final ResourceLocation PHASE_ICON=new ResourceLocation("rick_technology_addon","textures/item/into_the_void_upgrade.png");
+    // GunScreenState has already checked the current hand and the UUID on this private page.
+    @Override public GunReadout ownerTimer(ItemStack stack,ResourceLocation key,int ticks){
+        if(ticks<=0 || !ModuleStore.voidPhase(stack))return null;
+        if(key.equals(AddonGunDisplay.REENTRY))return GunReadout.timer(PHASE_ICON,"",PhaseReadout.EXIT.time(ticks));
+        if(key.equals(AddonGunDisplay.RESCUE))return GunReadout.timer(PHASE_ICON,"♥",PhaseReadout.RESCUE.time(ticks));
+        return null;
+    }
     private static final long[] selection={-1,-1},expires={0,0};
     private static final Object[] selectedGun=new Object[2];
     private static final int[] selectedSlot={-1,-1};

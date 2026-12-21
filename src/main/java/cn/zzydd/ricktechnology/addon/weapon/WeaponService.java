@@ -298,9 +298,8 @@ public final class WeaponService {
         boolean phase=VoidState.active(p);
         int hits=0;boolean effective=false;int stage=s.pressure.stage();
         for(var hit:path.hits()){
-            double parameter=WeaponDamage.boss(hit.target(),options)?options.bossLaserDamageForStage(stage):options.laserDamageForStage(stage);
             double attenuation=Math.scalb(1.0,-hits);
-            effective|=WeaponDamage.laserHit(p,hit.level(),hit.target(),phase,parameter/options.singleIntervalTicks()*.90*attenuation,parameter*attenuation,options.weaponIgnoreArmor());
+            effective|=WeaponDamage.laserHit(p,hit.level(),hit.target(),phase,stage,attenuation,options);
             if(++hits==LaserPath.MAX_TARGETS)break;
         }
         // Only real accepted damage counts; at most one hit per server tick across all three targets.

@@ -72,6 +72,7 @@ public final class PortalFluidBillingIntegrationTest {
         ModuleStore.setLethalEnabled(armed,true);
         cn.zzydd.ricktechnology.addon.weapon.WeaponLifecycleTest.verify(armed.copy());
         cn.zzydd.ricktechnology.addon.weapon.WeaponLaserBillingRuntimeTest.verify(armed);
+        cn.zzydd.ricktechnology.addon.phase.PhaseResearchTest.physicalReceipts(inventory,gun(green,phase));
         System.out.println("PASS transformed void fuel: 20 prepaid fractional bills/autosaves, shared accounts, native-slot absolute-balance selection and armor exclusion");
     }
     private static void sharedWeaponBilling(Inventory inventory,Item green,Item phase){

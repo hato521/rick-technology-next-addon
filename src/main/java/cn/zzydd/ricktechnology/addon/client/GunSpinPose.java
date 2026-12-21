@@ -1,6 +1,7 @@
 package cn.zzydd.ricktechnology.addon.client;
 
-import cn.zzydd.mcmod.rick_technology.api.GunMounts;
+import cn.zzydd.mcmod.rick_technology.client.api.GunModelDefinition;
+import cn.zzydd.mcmod.rick_technology.client.api.GunSpinProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -28,35 +29,28 @@ final class GunSpinPose {
     static float lift(float age){
         return ramp(age,0,3.3f)*(1-ramp(age,8.5f,END));
     }
-    private static Vector3f grip(PoseStack pose,boolean yellow){
-        var g=GunMounts.of(yellow).grip();
-        return pose.last().pose().transformPosition(new Vector3f(g.x(),g.y(),g.z()));
-    }
-    static void offset(PoseStack host,boolean right,boolean yellow,Vector3f out){
-        Vector3f p=grip(host,yellow);
-        int side=right?1:-1;
+    static void setOffset(Vector3f palm,int side,GunSpinProfile spin,Vector3f out){
         // The native handle can begin beyond the bottom of the frame. Extend the wrist forward
         // and lift it on its own side, leaving room for the shell to pass below and above it.
-        setOffset(p,side,out);
+        out.set(side*Math.max(.37f,Math.min(.43f,side*palm.x-.025f)),spin.palmY(),spin.palmZ()).sub(palm);
     }
-    private static void setOffset(Vector3f palm,int side,Vector3f out){
-        out.set(side*Math.max(.37f,Math.min(.43f,side*palm.x-.025f)),-.22f,-.91f).sub(palm);
-    }
-    static void apply(PoseStack pose,LocalPlayer player,boolean right,boolean yellow,float age,Vector3f delta,
+    static void apply(PoseStack pose,LocalPlayer player,boolean right,GunModelDefinition definition,float age,Vector3f delta,
                       MultiBufferSource buffers,int light,Matrix4f hostGun,Matrix4f hostArm){
         if((age<=0&&hostGun==null)||age>=END)return;
         int side=right?1:-1;
         float travel=lift(age);
-        Vector3f nativePalm=grip(pose,yellow);
+        var grip=definition.mounts().grip();
+        var spin=definition.spin();
+        Vector3f nativePalm=pose.last().pose().transformPosition(new Vector3f(grip.x(),grip.y(),grip.z()));
         Vector3f palm=new Vector3f(nativePalm);
-        setOffset(palm,side,delta);
+        setOffset(palm,side,spin,delta);
         palm.fma(travel,delta);
         // Film excerpt: draw out the side profile first, accelerate over the top, reverse the
         // small overshoot on the catch. The wheel is read in the camera plane on either side.
         float angle=360*ramp(age,2.5f,8.0f)+4.5f*(ramp(age,7,8.2f)-ramp(age,8.2f,9.4f));
         Matrix4f matrix=pose.last().pose();
         Quaternionf turn=new Quaternionf().rotateZ(side*angle*RAD)
-            .rotateY(side*46*travel*RAD).rotateZ(side*7*travel*RAD);
+            .rotateY(side*spin.sideAngle()*travel*RAD).rotateZ(side*7*travel*RAD);
         Matrix4f viewChange=new Matrix4f().translation(palm).rotate(turn)
             .translate(-nativePalm.x,-nativePalm.y,-nativePalm.z);
         matrix.mulLocal(viewChange);

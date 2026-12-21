@@ -84,8 +84,15 @@ public final class WeaponInput {
             stop();return;
         }
         ItemStack gun=mc.player.getItemInHand(hand);
-        if(activeHand!=null&&(activeHand!=hand||iconWorld!=mc.level||!sameGun(gun)||mode!=ModuleStore.weaponMode(gun)
-                ||slot!=mc.player.getInventory().selected||!samePartner()))stop();
+        if(activeHand!=null){
+            boolean changed=slot!=mc.player.getInventory().selected || !sameGun(gun);
+            if(activeHand!=hand||iconWorld!=mc.level||changed||mode!=ModuleStore.weaponMode(gun)||!samePartner()){
+                // 切到另一把激光枪时旧按压到此结束。新枪首次收到 WeaponEvents 补发的身份也不能代按扳机。
+                if(changed && mode==WeaponMode.LASER.id() && ModuleStore.weaponMode(gun)==mode
+                        && (slot!=mc.player.getInventory().selected || activeGun!=null))awaitRelease=true;
+                stop();
+            }
+        }
         start();
     }
     private static InteractionHand inputHand(){

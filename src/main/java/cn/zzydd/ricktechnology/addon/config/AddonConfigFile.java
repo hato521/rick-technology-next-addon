@@ -6,7 +6,7 @@
  * {@code config/FeatureSwitch.java}、{@code config/ModuleOptions.java}、{@code core/OpeningTicks.java}
  * {@code core/PingMemory.java}、{@code core/PreloadMode.java}、{@code config/VoidOptions.java}
  * 反向引用（改接口/语义时同步核对）：
- * {@code config/AddonConfig.java}、{@code server/BindingStore.java}、{@code config/FeatureSwitch.java}
+ * {@code config/AddonConfig.java}、{@code config/AdministratorOptions.java}、{@code server/BindingStore.java}、{@code config/FeatureSwitch.java}
  * 此索引记录静态类型引用；事件、Mixin、资源和反射入口仍以对应注册点为准。
  */
 package cn.zzydd.ricktechnology.addon.config;
@@ -27,36 +27,36 @@ public final class AddonConfigFile {
     public static final String HEIGHT_PAIR_KEY="ySearchMaxAttempts/ySearchMaxTicks";
     public static final String INTERVAL_MIN_KEY="moduleRefillMinIntervalMinutes",INTERVAL_MAX_KEY="moduleRefillMaxIntervalMinutes";
     public static final String INTERVAL_PAIR_KEY=INTERVAL_MIN_KEY+"/"+INTERVAL_MAX_KEY;
-    public record Settings(boolean debug,int maxBindingsPerPlayer,int ySearchMaxAttempts,int ySearchMaxTicks,Set<String> ySafeBlocks,PreloadMode emergencyChunkLoading,int pingTeleportSeconds,Set<String> pingBlockedBlocks,int emergencyOpenTicks,int emergencyFallMinHeight,ModuleOptions modules,boolean ySearchEnabled,boolean moduleOverloadRefund,VoidOptions voidPhase,EmergencyAftermathOptions emergencyAftermath,WeaponOptions weapons,UniverseOptions universe,MultiverseOptions multiverse,CitadelOptions citadel,boolean primeTntDamagesTerrain,int ySearchMaxDistance) {
+    public record Settings(boolean moreDebugInfo,int maxBindingsPerPlayer,int ySearchMaxAttempts,int ySearchMaxTicks,Set<String> ySafeBlocks,PreloadMode emergencyChunkLoading,int pingTeleportSeconds,Set<String> pingBlockedBlocks,int emergencyOpenTicks,int emergencyFallMinHeight,ModuleOptions modules,boolean ySearchEnabled,boolean moduleOverloadRefund,VoidOptions voidPhase,EmergencyAftermathOptions emergencyAftermath,WeaponOptions weapons,UniverseOptions universe,MultiverseOptions multiverse,CitadelOptions citadel,boolean primeTntDamagesTerrain,int ySearchMaxDistance) {
         /** Keep existing gameplay/test callers source-compatible; the new policy is a separate snapshot. */
-        public Settings(boolean debug,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled,boolean refund,VoidOptions voidPhase,EmergencyAftermathOptions aftermath,WeaponOptions weapons,UniverseOptions universe) {
-            this(debug,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,refund,voidPhase,aftermath,weapons,universe,MultiverseOptions.DEFAULTS,CitadelOptions.DEFAULTS,true,256);
+        public Settings(boolean moreDebugInfo,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled,boolean refund,VoidOptions voidPhase,EmergencyAftermathOptions aftermath,WeaponOptions weapons,UniverseOptions universe) {
+            this(moreDebugInfo,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,refund,voidPhase,aftermath,weapons,universe,MultiverseOptions.DEFAULTS,CitadelOptions.DEFAULTS,true,256);
         }
-        public Settings(boolean debug,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled,boolean refund,VoidOptions voidPhase,EmergencyAftermathOptions aftermath,WeaponOptions weapons) {
-            this(debug,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,refund,voidPhase,aftermath,weapons,UniverseOptions.DEFAULTS);
+        public Settings(boolean moreDebugInfo,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled,boolean refund,VoidOptions voidPhase,EmergencyAftermathOptions aftermath,WeaponOptions weapons) {
+            this(moreDebugInfo,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,refund,voidPhase,aftermath,weapons,UniverseOptions.DEFAULTS);
         }
-        public Settings(boolean debug,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled,boolean refund,VoidOptions voidPhase,EmergencyAftermathOptions aftermath) {
-            this(debug,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,refund,voidPhase,aftermath,WeaponOptions.DEFAULTS);
+        public Settings(boolean moreDebugInfo,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled,boolean refund,VoidOptions voidPhase,EmergencyAftermathOptions aftermath) {
+            this(moreDebugInfo,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,refund,voidPhase,aftermath,WeaponOptions.DEFAULTS);
         }
-        public Settings(boolean debug,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled,boolean refund,VoidOptions voidPhase) {
-            this(debug,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,refund,voidPhase,EmergencyAftermathOptions.DEFAULTS);
+        public Settings(boolean moreDebugInfo,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled,boolean refund,VoidOptions voidPhase) {
+            this(moreDebugInfo,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,refund,voidPhase,EmergencyAftermathOptions.DEFAULTS);
         }
-        public Settings(boolean debug,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled) {
-            this(debug,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,false,VoidOptions.DEFAULTS);
+        public Settings(boolean moreDebugInfo,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules,boolean yEnabled) {
+            this(moreDebugInfo,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,yEnabled,false,VoidOptions.DEFAULTS);
         }
         public Settings { ySafeBlocks=Set.copyOf(ySafeBlocks);pingBlockedBlocks=Set.copyOf(pingBlockedBlocks); }
-        public Settings(boolean debug,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules) {
-            this(debug,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,true);
+        public Settings(boolean moreDebugInfo,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall,ModuleOptions modules) {
+            this(moreDebugInfo,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,modules,true);
         }
-        public Settings(boolean debug,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall) {
-            this(debug,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,ModuleOptions.DEFAULTS);
+        public Settings(boolean moreDebugInfo,int limit,int attempts,int ticks,Set<String> safe,PreloadMode preload,int ping,Set<String> blocked,int open,int fall) {
+            this(moreDebugInfo,limit,attempts,ticks,safe,preload,ping,blocked,open,fall,ModuleOptions.DEFAULTS);
         }
     }
     public record Result(Settings settings,List<String> invalidKeys,Exception failure,String rewriteIssue) {
         public Result(Settings settings,List<String> invalidKeys,Exception failure){this(settings,invalidKeys,failure,null);}
     }
     public static final Settings DEFAULTS=new Settings(false,MAX_BINDINGS,15,20,Set.of(),PreloadMode.WEAK,PingMemory.DEFAULT_SECONDS,Set.of(),OpeningTicks.DEFAULT,FallPrediction.DEFAULT_MIN_HEIGHT);
-    private static final String REFILL_TOAST_NOTE="#补液成功提示总开关：true/false，默认/非法值 还原true；debug=true时显示补液0次的文本\n";
+    private static final String REFILL_TOAST_NOTE="#补液成功提示总开关：true/false，默认/非法值 还原true；moreDebugInfo=true时显示补液0次的文本\n";
     private static final Map<String,String> AFTERMATH_OPTIONS=EmergencyAftermathOptions.templates();
     private static final Map<String,String> WEAPON_OPTIONS=WeaponOptions.templates();
     private static final Map<String,String> MODULE_OPTIONS;
@@ -119,6 +119,11 @@ public final class AddonConfigFile {
         options.put("voidWallUsesPerSecond", "# 虚空穿墙额外秒费，可为零。\nvoidWallUsesPerSecond = 1.0\n");
         options.put("voidIncreaseIntervalSeconds", "# 每隔此秒数递增费用，零为关闭。\nvoidIncreaseIntervalSeconds = 10.0\n");
         options.put("voidIncreaseUsesPerSecond", "# 每次递增的秒费，可为零。\nvoidIncreaseUsesPerSecond = 0.5\n");
+        options.put("voidBoostPercent", "# 初始加速百分比。20 表示加速 20%，0 使用常速。按个人负荷衰减，关闭涨价不影响移速。整数 0 至 100，默认 20。\nvoidBoostPercent = 20\n");
+        options.put("voidBoostSeconds", "# 从初始加速降至常速的秒数。0 跳过加速，立即从常速进入减速段。整数 0 至 3600，默认 5。\nvoidBoostSeconds = 5\n");
+        options.put("voidSlowPercent", "# 相位最大减速百分比，填正数。0 保持常速，墙内额外减速单独计算。整数 0 至 100，默认 20。\nvoidSlowPercent = 20\n");
+        options.put("voidSlowSeconds", "# 从常速降至最大减速的秒数。0 关闭减速段，加速结束后保持常速。整数 0 至 3600，默认 5。\nvoidSlowSeconds = 5\n");
+        options.put("voidWallSlowPercent", "# 在墙内额外扣除的百分点。加速时也扣，离墙立即取消，0 关闭。整数 0 至 100，默认 10。\nvoidWallSlowPercent = 10\n");
         options.put("voidMaxWallDepth", "# 穿墙深度1至30格，默认8格。\nvoidMaxWallDepth = 8\n");
         options.put("voidActivationMode", "# 按下为按住，切换为单击开关。\nvoidActivationMode = \"切换\"\n");
         options.put("voidAllowBlockBreaking", "# 虚空中允许破坏方块，默认否。\nvoidAllowBlockBreaking = false\n");
@@ -128,10 +133,10 @@ public final class AddonConfigFile {
         options.put("voidReflexThermalSeconds", "# 火与熔岩触发的反射相位最长持续秒数，整数 1 至 10，默认 3。脱离后可提前结束。\nvoidReflexThermalSeconds = 3\n");
         MODULE_OPTIONS=Collections.unmodifiableMap(options);
     }
-    private static final String DEBUG_OPTION="""
-        # 调试模式：true 记录详细工作过程；false 仅记录 ERROR/FATAL，默认/非法值 false。
-        # 修改后自动重载；日志位于同目录 log/，文件名为启动时本地年月日时分秒。
-        debug = false
+    private static final String EXTRA_INFO_OPTION="""
+        # 更多调试信息：控制额外游戏提示和瑞城管理员检查条件。布尔值，默认或非法值为 false。
+        # 修改后自动重载。详细日志和性能采样由本体 common.toml 的 debug 或手动录制控制。
+        moreDebugInfo = false
         """;
     private static final String LIMIT_OPTION="""
         # 每位玩家可新增保存的绑定上限，十进制整数 1~256；非法值或缺失默认 256。
@@ -210,13 +215,13 @@ public final class AddonConfigFile {
     private static final String HEADER="""
         # Rick Technology Addon - 本地配置
         # 布尔值使用 true/false；文件语法损坏或无法读取时使用默认值。
-        # 无效原文件保留供修正；日志在同目录 log/。
+        # 无效原文件保留供修正。日志在 config/rick_technology/log/。
         """;
     /** One display order drives new files and insertion into existing files; keep related keys together. */
     private static final Map<String,String> OPTIONS=orderedOptions();
     private static Map<String,String> orderedOptions(){
         Map<String,String> options=new LinkedHashMap<>();
-        options.put("debug",DEBUG_OPTION);
+        options.put("moreDebugInfo",EXTRA_INFO_OPTION);
         options.put("maxBindingsPerPlayer",LIMIT_OPTION);
         options.put("ySearchEnabled",HEIGHT_ENABLED_OPTION);
         options.put("ySearchMaxDistance","#只向上搜索的最大距离（格），整数 1~1024，默认 256。原坐标能通行时不移动。\nySearchMaxDistance = 256\n");
@@ -254,7 +259,11 @@ public final class AddonConfigFile {
             if (text.startsWith("\ufeff")) text=text.substring(1);
             var parsed=new TomlParser().parse(text);
             List<String> invalid=new ArrayList<>();
-            boolean debug=ConfigValues.bool("debug",parsed.get("debug"),DEFAULTS.debug(),invalid);
+            // Legacy addon debug controls only local hints and the existing Citadel inspection gate.
+            // Never relay this value to the base logger, including on a hot reload.
+            boolean legacyDebug=parsed.contains("debug")&&!parsed.contains("moreDebugInfo");
+            String infoKey=legacyDebug?"debug":"moreDebugInfo";
+            boolean moreDebugInfo=ConfigValues.bool(infoKey,parsed.get(infoKey),DEFAULTS.moreDebugInfo(),invalid);
             boolean yEnabled=FeatureSwitch.Y_SEARCH.parse(parsed.get(FeatureSwitch.Y_SEARCH.key),invalid);
             int limit=ConfigValues.integer("maxBindingsPerPlayer",parsed.get("maxBindingsPerPlayer"),text,
                 DEFAULTS.maxBindingsPerPlayer(),1,MAX_BINDINGS,invalid);
@@ -306,7 +315,13 @@ public final class AddonConfigFile {
                 ConfigValues.integer("voidPhaseOpacityPercent",parsed.get("voidPhaseOpacityPercent"),text,50,0,50,invalid),
                 ConfigValues.integer("voidReflexPercent",parsed.get("voidReflexPercent"),text,15,0,100,invalid),
                 ConfigValues.integer("voidReflexCooldownSeconds",parsed.get("voidReflexCooldownSeconds"),text,8,1,300,invalid),
-                ConfigValues.integer("voidReflexThermalSeconds",parsed.get("voidReflexThermalSeconds"),text,3,1,10,invalid));
+                ConfigValues.integer("voidReflexThermalSeconds",parsed.get("voidReflexThermalSeconds"),text,3,1,10,invalid),
+                new PhaseSpeed(
+                    ConfigValues.integer("voidBoostPercent",parsed.get("voidBoostPercent"),text,PhaseSpeed.DEFAULTS.boostPercent(),0,100,invalid),
+                    ConfigValues.integer("voidBoostSeconds",parsed.get("voidBoostSeconds"),text,PhaseSpeed.DEFAULTS.boostSeconds(),0,3600,invalid),
+                    ConfigValues.integer("voidSlowPercent",parsed.get("voidSlowPercent"),text,PhaseSpeed.DEFAULTS.slowPercent(),0,100,invalid),
+                    ConfigValues.integer("voidSlowSeconds",parsed.get("voidSlowSeconds"),text,PhaseSpeed.DEFAULTS.slowSeconds(),0,3600,invalid),
+                    ConfigValues.integer("voidWallSlowPercent",parsed.get("voidWallSlowPercent"),text,PhaseSpeed.DEFAULTS.wallPercent(),0,100,invalid)));
             WeaponOptions weapons=WeaponOptions.parse(parsed,text,invalid);
             UniverseOptions universe=UniverseOptions.parse(parsed,text,invalid);
             MultiverseOptions multiverse=MultiverseOptions.parse(parsed,text,invalid);
@@ -314,27 +329,59 @@ public final class AddonConfigFile {
             boolean primeTerrain=ConfigValues.bool("primeTntDamagesTerrain",parsed.get("primeTntDamagesTerrain"),true,invalid);
             // Fill missing options, then place them in their related group without changing existing assignments.
             String additions="";
-            boolean flat=parsed.entrySet().stream().noneMatch(entry ->
-                entry.getValue() instanceof com.electronwill.nightconfig.core.UnmodifiableConfig);
+            // NightConfig represents [[tables]] as lists. A root map alone cannot establish line ownership.
+            boolean flat=ConfigPresentation.canRegroup(text,parsed);
             if (flat) {
                 for(var option:OPTIONS.entrySet())if(!parsed.contains(option.getKey())){
+                    if(legacyDebug&&option.getKey().equals("moreDebugInfo"))continue;
                     String template=option.getValue();
                     if(option.getKey().equals(INTERVAL_MAX_KEY))template=template.replace(INTERVAL_MAX_KEY+" = 10.0",INTERVAL_MAX_KEY+" = "+migratedMax);
                     additions+="\n"+template;
                 }
             }
             String upgraded=text+(originalText.contains("\r\n")?additions.replace("\n","\r\n"):additions);
-            if(flat)upgraded=ConfigPresentation.update(upgraded,OPTIONS);
-            if(originalText.startsWith("\ufeff"))upgraded="\ufeff"+upgraded;
-            String rewriteIssue=!flat&&parsed.contains("moduleRefillMinutes")?"non_flat_file_preserved":null;
-            if (!upgraded.equals(originalText)) {
-                try { if(!rewriteIfUnchanged(file,originalText,upgraded))rewriteIssue="concurrent_edit_preserved"; }
+            String rewriteIssue=!flat&&(parsed.contains("moduleRefillMinutes")||parsed.contains("debug"))?"non_flat_file_preserved":null;
+            if (flat) {
+                try {
+                    upgraded=ConfigPresentation.update(upgraded,OPTIONS);
+                    if(!upgraded.equals(text)){
+                        // A formatting failure must not replace the valid runtime snapshot or the editor's file.
+                        var revised=new TomlParser().parse(upgraded);
+                        Map<String,Object> retained=new HashMap<>(parsed.valueMap());
+                        retained.keySet().removeIf(k->k.equals("moduleRefillMinutes")||MultiverseOptions.internal(k));
+                        Object previousDebug=retained.remove("debug");
+                        if(legacyDebug)retained.put("moreDebugInfo",previousDebug);
+                        Set<String> keys=new HashSet<>(retained.keySet());
+                        keys.addAll(OPTIONS.keySet());
+                        if(!keys.equals(revised.valueMap().keySet())||!revised.valueMap().entrySet().containsAll(retained.entrySet()))
+                            rewriteIssue="unsafe_rewrite_preserved";
+                        else if(!rewriteIfUnchanged(file,originalText,originalText.startsWith("\ufeff")?"\ufeff"+upgraded:upgraded))
+                            rewriteIssue="concurrent_edit_preserved";
+                    }
+                }
                 catch (IOException | RuntimeException error) { rewriteIssue=error.getClass().getSimpleName()+": "+error.getMessage(); }
             }
-            return new Result(new Settings(debug,limit,attempts,ticks,blocks,preload,pingSeconds,pingBlocks,emergencyTicks,fallHeight,modules,yEnabled,overloadRefund,voidPhase,aftermath,weapons,universe,multiverse,citadel,primeTerrain,distance),List.copyOf(invalid),null,rewriteIssue);
+            return new Result(new Settings(moreDebugInfo,limit,attempts,ticks,blocks,preload,pingSeconds,pingBlocks,emergencyTicks,fallHeight,modules,yEnabled,overloadRefund,voidPhase,aftermath,weapons,universe,multiverse,citadel,primeTerrain,distance),List.copyOf(invalid),null,rewriteIssue);
         } catch (IOException | RuntimeException error) {
             // Includes bare abc/TRUE, duplicate keys, broken tables/quotes and permission errors.
             return new Result(DEFAULTS,List.of(),error);
+        }
+    }
+
+    static boolean writeNumbersIfUnchanged(Path file,String expected,Map<String,String> writes)throws IOException {
+        if(!Files.readString(file).equals(expected))return false;
+        String prefix=expected.startsWith("\ufeff")?"\ufeff":"";
+        String body=expected.substring(prefix.length());
+        try {
+            String updated=ConfigPresentation.editNumbers(body,writes);
+            // Check every requested result as well as all untouched data before committing the whole edit.
+            Map<String,Object> wanted=new HashMap<>(new TomlParser().parse(body).valueMap());
+            writes.forEach((key,value)->wanted.put(key,new TomlParser().parse(key+" = "+value).valueMap().get(key)));
+            if(!wanted.equals(new TomlParser().parse(updated).valueMap()))
+                throw new IOException("无法安全修改根设置，已保留原配置");
+            return body.equals(updated)?Files.readString(file).equals(expected):rewriteIfUnchanged(file,expected,prefix+updated);
+        } catch(RuntimeException invalid) {
+            throw new IOException("无法安全修改配置，已保留原文件",invalid);
         }
     }
 

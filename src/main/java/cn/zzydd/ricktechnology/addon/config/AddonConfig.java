@@ -28,6 +28,11 @@ public final class AddonConfig {
     private static volatile AddonConfigFile.Settings current=AddonConfigFile.DEFAULTS;
     private static Path file;
     private static ConfigWatcher watcher;
+    // Forge loads the base common.toml after parallel constructors. Retain only the latest
+    // result until common setup so BOOT, invalid settings and migration reports use its gate.
+    private static boolean starting = true;
+    private static AddonConfigFile.Result startup;
+    private static Exception watcherFailure;
     private AddonConfig() {}
 
     public static AddonConfigFile.Settings settings() { return current; }
@@ -46,7 +51,7 @@ public final class AddonConfig {
         try { watcher=new ConfigWatcher(file,AddonConfig::reload,error ->
             Diagnostics.warn("CONFIG_WATCH_FAILED",error,"file",file,"fallback","reload_at_next_start")); }
         catch (IOException | RuntimeException error) {
-            Diagnostics.warn("CONFIG_WATCH_UNAVAILABLE",error,"file",file,"fallback","reload_at_next_start");
+            watcherFailure=error;
         }
     }
 
@@ -60,10 +65,27 @@ public final class AddonConfig {
     private static synchronized void reload() {
         AddonConfigFile.Result result=AddonConfigFile.read(file);
         int previousOpacity=current.voidPhase().opacityPercent();
+        int previousRate=current.modules().fuelCost();
         current=result.settings(); // One immutable snapshot: readers never see partially loaded settings.
         if(previousOpacity!=current.voidPhase().opacityPercent())cn.zzydd.ricktechnology.addon.phase.PhasePolicy.broadcast();
-        Diagnostics.setDebug(current.debug());
-        Diagnostics.info("CONFIG_LOADED","file",file,"debug",current.debug(),
+        if(previousRate!=current.modules().fuelCost())cn.zzydd.ricktechnology.addon.network.UniverseNetwork.openingRateChanged();
+        if (starting) startup=result;
+        else report(result);
+    }
+
+    public static synchronized void reportStartup() {
+        starting=false;
+        if (startup!=null) report(startup);
+        startup=null;
+        if (watcherFailure!=null) {
+            Diagnostics.warn("CONFIG_WATCH_UNAVAILABLE",watcherFailure,"file",file,"fallback","reload_at_next_start");
+            watcherFailure=null;
+        }
+    }
+
+    private static void report(AddonConfigFile.Result result) {
+        if (!Diagnostics.isDetailed()) return;
+        Diagnostics.info("CONFIG_LOADED","file",file,"moreDebugInfo",current.moreDebugInfo(),
             "maxBindingsPerPlayer",current.maxBindingsPerPlayer(),"ySearchEnabled",current.ySearchEnabled(),"ySearchMaxAttempts",current.ySearchMaxAttempts(),
             "ySearchMaxDistance",current.ySearchMaxDistance(),"ySearchMaxTicks",current.ySearchMaxTicks(),"ySafeBlocks",current.ySafeBlocks(),
             "emergencyChunkLoading",current.emergencyChunkLoading(),"emergencyOpenTicks",current.emergencyOpenTicks(),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build and verify the addon against real, hash-pinned dependencies (Python 3.10+, JDK 17).
 
-Usage: python build.py --base /path/to/rick_technology-1.20.1-1.0.3.jar
+Usage: python build.py --base /path/to/rick_technology-1.20.1-1.0.4beta11.jar
 The base JAR is read only. Minecraft/base binaries and mappings are never packaged.
 """
 import argparse
@@ -22,7 +22,7 @@ from build_tools.weapon_resources import verify as verify_weapon_resources
 from build_tools.energy_core_resources import verify as verify_energy_core_resources
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.5.3"
+VERSION = "1.5.4beta15"
 TEST_PACKAGE = "cn.zzydd.ricktechnology.addon"
 
 
@@ -65,15 +65,26 @@ def main():
     assert re.search(r'^version="'+re.escape(VERSION)+r'"$',metadata,re.MULTILINE), "Forge version differs from release"
     assert re.search(r'public static final String VERSION = "'+re.escape(VERSION)+r'";',bootstrap), "BOOT version differs from release"
     lock = json.loads((ROOT / "dependencies.lock.json").read_text())
+    # 构建和验证报告共用 Forge 的本体配套版本。旧本体即使改名也缺少公共日志接口。
+    dependency = re.search(r'^modId\s*=\s*"rick_technology"\s+mandatory\s*=\s*true\s+'
+                           r'versionRange\s*=\s*"\[([0-9A-Za-z.+-]+)\]"', metadata, re.MULTILINE)
+    if not dependency:
+        raise SystemExit("Expected a single required Rick Technology version in mods.toml.")
+    base_version = dependency.group(1)
     with zipfile.ZipFile(base) as jar:
         base_metadata = jar.read("META-INF/mods.toml").decode()
-        if not re.search(r'^version\s*=\s*"1\.0\.3"', base_metadata, re.MULTILINE) or "cn/zzydd/mcmod/rick_technology/api/PortalLifecycle.class" not in jar.namelist():
-            raise SystemExit("The matching Rick Technology 1.0.3 release JAR is required.")
+        required = ("api/PortalLifecycle", "api/GunModels", "client/api/GunClientModels",
+                    "api/WaypointNoteAccess", "network/NoteSession", "api/PortalSeverancePolicy", "api/RickDiagnostics")
+        if (not re.search(r'^modId\s*=\s*"rick_technology"', base_metadata, re.MULTILINE)
+                or not re.search(r'^version\s*=\s*"'+re.escape(base_version)+r'"', base_metadata, re.MULTILINE)
+                or any("cn/zzydd/mcmod/rick_technology/"+entry+".class" not in jar.namelist() for entry in required)):
+            raise SystemExit(f"The matching Rick Technology {base_version} release JAR with the public diagnostics API is required.")
     btc=args.btc.resolve() if args.btc else None
     if btc:
         with zipfile.ZipFile(btc) as jar:
             metadata = jar.read("META-INF/mods.toml").decode()
-            version = re.search(r'^version\s*=\s*"(0\.0\.(?:1|2(?:beta[1-7])?))"', metadata, re.MULTILINE)
+            # 0.0.2 的 beta 序号不决定兼容性。继续校验选装包的实际接口和 Mixin。
+            version = re.search(r'^version\s*=\s*"(0\.0\.(?:1|2(?:beta[1-9]\d*)?))"', metadata, re.MULTILINE)
             if 'modId="rick_technology_btc"' not in metadata or version is None:
                 raise SystemExit("Expected Rick Technology BTC 0.0.1 or 0.0.2 for optional hook verification")
             hud = "cn/zzydd/mcmod/rick_technology_btc/client/BoundaryHud.class"
@@ -168,7 +179,7 @@ def main():
     with zipfile.ZipFile(artifacts["mcp"]) as archive:
         compose(artifacts["official_mappings"], archive.read("config/joined.tsrg").decode(), mapping)
     mc_named, forge_named, base_named = [work / name for name in
-        ("minecraft-mojmap.jar", "forge-mojmap.jar", "rick-1.0.2-mojmap.jar")]
+        ("minecraft-mojmap.jar", "forge-mojmap.jar", "rick-base-mojmap.jar")]
     remap(stripped, mc_named, artifacts["official_mappings"], dependencies, reverse=True, fixes=True)
     mc_srg = work / "minecraft-srg.jar"
     remap(mc_named, mc_srg, mapping, dependencies, reverse=True)
@@ -248,10 +259,13 @@ def main():
     ping_results=[java("test-ping-memory",["-ea","-cp",os.pathsep.join(map(str,[test_classes,classes])),TEST_PACKAGE+".PingMemoryTest"])]
     # Feature checks use native Minecraft effect/NBT/item classes, plus explicitly isolated fixtures.
     feature_cp=os.pathsep.join(map(str,[test_classes,classes,ROOT / "src/main/resources",test_assets,*named_test_libraries]))
-    feature_tests=[("research","network.ResearchTest"),
+    feature_tests=[("customs","network.CustomsPacketTest"),("research","network.ResearchTest"),
+                   ("dice-billing","upgrade.DiceBillingTest"),
                    ("citadel-config","config.CitadelOptionsTest"),
                    ("citadel-blueprint","citadel.map.CitadelBlueprintTest"),
                    ("citadel-recovery-cycle","citadel.recovery.RecoveryCycleTest"),
+                   ("citadel-return-sites","citadel.map.ReturnSitesTest"),
+                   ("citadel-return-stock","citadel.recovery.ReturnStockTest"),
                    ("citadel-trade-policy","citadel.trade.CitadelTradePolicyTest"),
                    ("citadel-trade-offers","citadel.trade.CitadelTradeOffersTest"),
                    ("citadel-resident-voice-assets","citadel.resident.ResidentVoiceAssetsTest"),
@@ -272,6 +286,8 @@ def main():
                    ("beam-visual-cache","client.BeamVisualCacheTest"),
                    ("mining-laser-geometry","client.MiningLaserGeometryTest"),
                    ("weapon-movement","weapon.WeaponMovementTest"),
+                   ("phase-speed","phase.PhaseSpeedTest"),
+                   ("gear-admin","config.AdministratorOptionsTest"),
                    ("weapon-feedback-packet","network.WeaponFeedbackPacketTest"),
                    ("weapon-sound-profile","sound.WeaponSoundProfileTest"),
                    ("weapon-presentation","client.WeaponPresentationTest"),
@@ -508,7 +524,7 @@ def main():
         if ping:assert sha256(ping)==ping_hash,"Ping-Wheel JAR was unexpectedly modified"
     java("export-default-config",["-cp",feature_cp,TEST_PACKAGE+".ConfigDefaultsExport",dist / "common.toml"])
     report = dist / "verification.txt"
-    report.write_text("Java 17 build against the supplied Rick Technology 1.0.3 release; its mapped API is regenerated for each build.\n"
+    report.write_text(f"Java 17 build of Rick Technology Addon {VERSION} against Rick Technology {base_version}. The mapped API is regenerated for each build.\n"
         "Standalone transformation/ABI checks, not a Minecraft gameplay/modpack test.\n"
         + resource_result + "\n"
         + "\n".join(line for log in [work / "test-selections.log", work / "test-portal-mechanics.log", log_result,

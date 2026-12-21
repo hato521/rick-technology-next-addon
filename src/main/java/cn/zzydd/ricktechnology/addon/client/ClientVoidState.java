@@ -26,7 +26,17 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid=RickTechnologyAddon.ID,bus=Mod.EventBusSubscriber.Bus.FORGE,value=Dist.CLIENT)
 public final class ClientVoidState {
     private static final Map<UUID,AddonNetwork.VoidSync> MODES=new HashMap<>();
+    private static PhaseSpeedSample ownerSpeed;
+    public static void speed(PhaseSpeedSample sample){
+        // Packet 16 precedes 56. A late speed sample may never enter phase or reset the wall anchor.
+        var state=MODES.get(sample.player());
+        if(state==null||state.mode()==VoidState.OFF)return;
+        ownerSpeed=sample;
+        Player p=Minecraft.getInstance().player;
+        if(p!=null&&sample.player().equals(p.getUUID()))((VoidAccess)p).rtaddon$voidSpeed(sample);
+    }
     public static void receive(AddonNetwork.VoidSync packet){
+        if(packet.mode()==VoidState.OFF&&ownerSpeed!=null&&ownerSpeed.player().equals(packet.player()))ownerSpeed=null;
         var world=Minecraft.getInstance().level;
         Player p=world==null?null:world.getPlayerByUUID(packet.player());
         if(packet.mode()!=0 || (p==null && packet.edgeTick()>=0 && (world==null||world.getGameTime()<packet.edgeTick()+12)))
@@ -37,6 +47,7 @@ public final class ClientVoidState {
     private static void apply(Player p,AddonNetwork.VoidSync packet){
         PhaseAppearance.sync(p,new PhaseBlend(packet.edgeTick(),packet.from(),packet.mode()!=VoidState.OFF));
         VoidAccess a=(VoidAccess)p;a.rtaddon$voidMode(packet.mode());a.rtaddon$voidDepth(packet.depth());a.rtaddon$voidBreaking(packet.breaking());
+        if(ownerSpeed!=null&&ownerSpeed.player().equals(packet.player()))a.rtaddon$voidSpeed(ownerSpeed);
         a.rtaddon$voidOrigin(packet.mode()!=0?p.position():null);a.rtaddon$voidWall(false);p.resetFallDistance();
     }
     @SubscribeEvent public static void joined(EntityJoinLevelEvent e){
@@ -45,5 +56,5 @@ public final class ClientVoidState {
         }
     }
     @SubscribeEvent public static void overlay(RenderBlockScreenEffectEvent e){if(VoidState.active(e.getPlayer()))e.setCanceled(true);}
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){MODES.clear();PhaseAppearance.clear();}
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){ownerSpeed=null;MODES.clear();PhaseAppearance.clear();}
 }

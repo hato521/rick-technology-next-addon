@@ -78,11 +78,11 @@ public final class VoidGeometry implements BlockGetter {
         return false;
     }
     public boolean insideAt(net.minecraft.world.entity.player.Player p,Vec3 at){return overlaps(p.getBoundingBox().move(at.subtract(p.position())).deflate(1e-5),false);}
-    public boolean clear(net.minecraft.world.entity.player.Player player,Vec3 at,boolean floor){
+    // 退相可以悬空。overlaps 仍检查站姿碰撞、体内流体及脚下中心的危险方块。
+    boolean clear(net.minecraft.world.entity.player.Player player, Vec3 at) {
         AABB box=player.getDimensions(Pose.STANDING).makeBoundingBox(at).deflate(1e-5);
         if(box.minY<getMinBuildHeight()||box.maxY>level.getMaxBuildHeight()||!level.getWorldBorder().isWithinBounds(box))return false;
-        if(overlaps(box,true))return false;
-        return !floor||overlaps(box.move(0,-0.08,0),false);
+        return !overlaps(box,true);
     }
     private boolean overlaps(AABB box,boolean unsafeMaterials){
         int minX=(int)Math.floor(box.minX),minY=(int)Math.floor(box.minY),minZ=(int)Math.floor(box.minZ);

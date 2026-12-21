@@ -1,6 +1,7 @@
 package cn.zzydd.ricktechnology.addon.citadel.resident;
 
 import cn.zzydd.ricktechnology.addon.config.AddonConfig;
+import cn.zzydd.ricktechnology.addon.config.WeaponOptions;
 import cn.zzydd.ricktechnology.addon.network.AddonNetwork;
 import cn.zzydd.ricktechnology.addon.weapon.BulletBallistics;
 import cn.zzydd.ricktechnology.addon.weapon.MuzzleAim;
@@ -58,7 +59,7 @@ final class ResidentCombat {
             gear.fallback(shooter);
             return false;
         }
-        if (laser) fireLaser(shooter, level, muzzle, direction, now);
+        if (laser) fireLaser(shooter, level, muzzle, direction, now, options);
         else {
             ResidentShot.fire(shooter, level, muzzle, direction, blast);
             shooter.swing(InteractionHand.MAIN_HAND, true);
@@ -103,10 +104,11 @@ final class ResidentCombat {
         return hitbox.contains(from) || hitbox.clip(from, from.add(direction.scale(WeaponService.LASER_RANGE))).isPresent();
     }
 
-    private void fireLaser(CitadelResident shooter, ServerLevel level, Vec3 muzzle, Vec3 direction, long now) {
+    private void fireLaser(CitadelResident shooter, ServerLevel level, Vec3 muzzle, Vec3 direction, long now, WeaponOptions options) {
         var hit = ResidentTrace.first(level, shooter, muzzle, muzzle.add(direction.scale(WeaponService.LASER_RANGE)), 0);
         LivingEntity target = hit instanceof EntityHitResult entity ? WeaponDamage.living(entity.getEntity()) : null;
-        pressure.tick(target != null && WeaponDamage.citadelLaser(shooter, target, pressure.stage()));
+        // Use the same snapshot that priced this tick even when the server config reloads during tracing.
+        pressure.tick(target != null && WeaponDamage.citadelLaser(shooter, target, pressure.stage(), options));
         Vec3 end = hit.getLocation();
         if (muzzle.distanceToSqr(end) >= 1e-6) {
             var segment = new AddonNetwork.BeamSegment(level.dimension().location(), muzzle, end);

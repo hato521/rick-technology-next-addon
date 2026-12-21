@@ -7,6 +7,7 @@ import java.util.UUID;
 public final class UniverseCatalogTest {
     public static void main(String[] args) {
         sharedSeeds();
+        openingReceipts();
         randomAddresses();
         shortAddressesAndPinnedLocks();
         publicDirectory();
@@ -72,6 +73,36 @@ public final class UniverseCatalogTest {
         assert retry.discover(alice, intent, UniverseCatalog.Kind.MIRROR, 42,
             UniverseCatalog.Theme.WAR, new net.minecraft.world.level.ChunkPos(0, 0), 2).state() == UniverseCatalog.State.MISSING;
         System.out.println("PASS universe directory: random unique addresses, old identity preservation, deleted-list removal, display-only labels, NBT restart");
+    }
+    private static void openingReceipts() {
+        UUID a=UUID.randomUUID(), one=UUID.randomUUID(), two=UUID.randomUUID();
+        var catalog=new UniverseCatalog(()->321L);
+        var intent=UniverseTravel.discovery(true);
+        long seed=catalog.discoveryRandom(intent).nextLong();
+        assert UniverseCatalog.load(catalog.save(new CompoundTag())).discoveryRandom(intent).nextLong()==seed;
+        var id=catalog.create(a,UniverseCatalog.Kind.DIFFERENT_SEED,seed,UniverseCatalog.Theme.PRISTINE,1).id();
+        assert catalog.openingUses(id)==1 : "Old rows carry no obligation";
+        catalog.requireOpening(id);
+        assert catalog.openingUses(id)==16 && !catalog.canShare(id);
+        assert !catalog.share(a,true,id,catalog.get(id).revision());
+        assert catalog.reserveOpening(id,one) && !catalog.reserveOpening(id,two);
+        var restart=UniverseCatalog.load(catalog.save(new CompoundTag()));
+        assert restart.openingUses(id)==16 && !restart.holdsOpening(id,one);
+        assert restart.reserveOpening(id,two);
+        restart.releaseOpening(id,one);
+        assert !restart.settleOpening(id,one) && restart.settleOpening(id,two);
+        assert !restart.settleOpening(id,two) && restart.openingUses(id)==1 && restart.canShare(id);
+        assert !restart.share(a,true,id,0) : "Stale revision before settlement";
+        assert restart.share(a,true,id,restart.get(id).revision());
+        var data=restart.save(new CompoundTag());
+        data.getList("universes",net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putBoolean("unopened",true);
+        assert UniverseCatalog.load(data).openingUses(id)==1 : "No retroactive fees for public worlds";
+        catalog.state(id,UniverseCatalog.State.DELETED);
+        var other=catalog.create(a,UniverseCatalog.Kind.MIRROR,seed,UniverseCatalog.Theme.WAR,1);
+        catalog.requireOpening(other.id());
+        assert other.address().equals(catalog.get(id).address()) && !other.id().equals(id);
+        assert !catalog.holdsOpening(id,one) && !catalog.settleOpening(id,one);
+        assert catalog.openingUses(other.id())==8;
     }
     private static void sharedSeeds() {
         UUID alice=UUID.randomUUID(), bob=UUID.randomUUID();

@@ -17,6 +17,7 @@ public final class UniversePresentationTest {
     }
     public static void main(String[] args) {
         rowActions();
+        openingPreview();
         UniverseHudState state = new UniverseHudState();
         state.enter(entry(OVER));
         assert state.entry(OVER) != null && state.entry(NETHER) == null;
@@ -46,6 +47,48 @@ public final class UniversePresentationTest {
         assert !UniverseHudLayout.suppressBtcBoundary(true, 33_554_432);
         assert !UniverseHudLayout.suppressBtcBoundary(false, 10_000);
         System.out.println("PASS universe HUD: 15+2 seconds, re-entry, isolated persistent border, 320x240 layout, BTC warning scope");
+    }
+    private static void openingPreview() {
+        int checks=0;
+        for(int unit:new int[]{1,500,5000,8000,Integer.MAX_VALUE})
+            for(int uses:new int[]{1,8,16})
+                for(int rate:new int[]{0,1,3,10001}) {
+                    long threshold=(long)unit*uses;
+                    for(long energy:new long[]{0,threshold-1,threshold,threshold+unit-1,threshold+unit,Integer.MAX_VALUE}) {
+                        if(energy>Integer.MAX_VALUE)continue;
+                        boolean alt=rate>0 && energy<threshold;
+                        long fee=alt?(long)rate*uses:uses;
+                        for(long fluid:new long[]{0,fee-1,fee,fee+1,fee+rate,1_000_000}) {
+                            var price=cn.zzydd.ricktechnology.addon.upgrade.UpgradePower.quote(uses,unit,energy,rate);
+                            assert price.compensated()==alt && price.energy()==(alt?0:threshold) && price.fluid()==fee;
+                            assert price.coveredBy(energy,fluid)==((energy>=threshold||alt)&&fluid>=fee);
+                            if(uses==1)continue;
+                            var preview=new OpeningPreview((int)energy,fluid,unit,Integer.MAX_VALUE,rate);
+                            var entry=uses==16?OpeningPreview.Entry.DIFFERENT:OpeningPreview.Entry.SAME;
+                            var lines=preview.hint(uses,entry).getSiblings().stream().map(Component::getContents)
+                                    .filter(net.minecraft.network.chat.contents.TranslatableContents.class::isInstance)
+                                    .map(net.minecraft.network.chat.contents.TranslatableContents.class::cast)
+                                    .map(net.minecraft.network.chat.contents.TranslatableContents::getKey)
+                                    .map(key->key.substring(key.lastIndexOf('.')+1)).toList();
+                            boolean paid=price.coveredBy(energy,fluid);
+                            long rest=energy-price.energy();
+                            boolean again=rest>=unit ? fluid-fee>=1 : rate>0&&fluid-fee>=rate;
+                            assert lines.contains(alt?"replacement":"cost");
+                            assert lines.contains("left")==paid;
+                            assert lines.contains("enough")== (paid&&again);
+                            assert lines.contains("short")== (paid&&!again);
+                            assert lines.contains("save")== (alt&&threshold<=Integer.MAX_VALUE&&rate>1&&fluid>=uses);
+                            assert lines.contains("fluid")== (fluid<fee);
+                            assert lines.contains("capacity")== (!alt&&threshold>Integer.MAX_VALUE);
+                            boolean singleFuel=rate>0 && energy<unit;
+                            assert lines.contains("revisit_fuel")== (uses==16&&singleFuel);
+                            assert lines.contains("revisit")== (uses==16&&!singleFuel);
+                            checks++;
+                        }
+                    }
+                }
+        assert checks>1000;
+        System.out.println("PASS opening previews: "+checks+" cases, both payment switches, shortfalls and capacity");
     }
     private static void rowActions() {
         var confirmation=new cn.zzydd.mcmod.rick_technology.client.screen.DeleteConfirmation<java.util.UUID>();

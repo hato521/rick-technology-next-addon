@@ -53,18 +53,19 @@ public final class WeaponProjectileTest {
             assert chunks.size()<=6:"19-block sweep stays a bounded chunk footprint";
             assert chunks.contains(new ChunkPos(x>>4,z>>4))&&chunks.contains(new ChunkPos((x+19)>>4,z>>4));
         }
-        assert close(WeaponDamage.blastDamage(.12,true,0),.60)&&close(WeaponDamage.blastDamage(.12,true,1),.24);
+        assert close(WeaponDamage.blastDamage(.12,true,0),.24)&&close(WeaponDamage.blastDamage(.12,true,1),.24);
         assert close(WeaponDamage.blastDamage(.12,true,2),.12)&&close(WeaponDamage.blastDamage(.30,false,1),.60);
         assert close(WeaponDamage.blastDamage(.30,false,2),.30):"Default ordinary outer band remains one 30% single shot";
         assert close(WeaponDamage.blastDamage(.45,false,1),.90)&&close(WeaponDamage.blastDamage(.45,false,2),.45):
             "Custom single damage must scale both middle and outer blast bands";
         assert close(WeaponDamage.blastDamage(.10,true,1),.20)&&close(WeaponDamage.blastDamage(.10,true,2),.10);
-        assert close(WeaponDamage.blastDamage(.20,true,0),1)&&close(WeaponDamage.blastDamage(.20,true,2),.20):
+        assert close(WeaponDamage.blastDamage(.20,true,0),.40)&&close(WeaponDamage.blastDamage(.20,true,2),.20):
             "Boss bands consume the already-clamped boss single-shot fraction";
-        assert WeaponDamage.blastDamage(.30,false,0)==Double.MAX_VALUE:"Ordinary center retains lethal severance";
+        assert close(WeaponDamage.blastDamage(.30,false,0),.90):"Ordinary centre is three finite hits";
+        assert close(WeaponDamage.blastDamage(.45,false,0),1.35):"Custom ordinary ratios remain configurable";
         assert close(WeaponDamage.distanceToBox(new Vec3(0,0,0),new AABB(3,-2,-2,19,6,2)),3):"Large target's collision volume, not its distant center, determines blast band";
         assert WeaponDamage.distanceToBox(Vec3.ZERO,new AABB(-8,-4,-8,8,4,8))==0;
-        System.out.println("PASS weapon projectile geometry: Rhino 8/.15/.97 and M79 1.875/.084 including water; fixed 200tick/Y400 limits; discrete low-arc zeroing at unchanged speed, unreachable fallback and mirrored/vertical muzzle; 4225 bounded 19-block chunk sweeps; portal crossing, single-linked blast middle/outer bands and preserved ordinary/boss center rules");
+        System.out.println("PASS projectile geometry, portal crossing, finite 3/2/1 ordinary and 2/2/1 boss bands");
     }
     private static boolean close(double left,double right){return Math.abs(left-right)<1e-10;}
 }

@@ -12,12 +12,31 @@ public final class UniverseVisualMath {
     public static double strength(double strength) {
         return Double.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 1;
     }
+    /** Air fog and shader packs retain the original, gentler mix. */
     public static double amount(boolean visualTrait, double strength) {
         return (visualTrait ? .18 : .08) * strength(strength);
     }
     public static double luminance(Vec3 color) { return .2126 * color.x + .7152 * color.y + .0722 * color.z; }
     public static Vec3 tint(Vec3 original, int rgb, boolean visualTrait, double strength) {
-        double amount = amount(visualTrait, strength);
+        return mix(original, rgb, amount(visualTrait, strength));
+    }
+
+    /** UniverseNetwork.enter already selects one trait or one theme. Only the unshaded sky
+     * translates its wire colour. Unknown colours keep their hue and pristine zero stays off. */
+    static Vec3 skyTint(Vec3 original, int rgb, boolean visualTrait, double strength) {
+        int target = switch (rgb) {
+            case 0x75A7AD -> 0x41CACB; // CYAN
+            case 0xA58FB8 -> 0xC38AF6; // LILAC
+            case 0xB6A079 -> 0xF4AA51; // AMBER
+            case 0x83A18A -> 0x6ACA74; // GREEN
+            case 0x9B8A76 -> 0xD69561; // WAR
+            case 0x7A947D -> 0x77AC78; // DERELICT
+            default -> rgb;
+        };
+        return mix(original, target, (visualTrait ? .56 : .26) * strength(strength));
+    }
+
+    private static Vec3 mix(Vec3 original, int rgb, double amount) {
         if (amount == 0 || rgb == 0) return original;
         double light = luminance(original);
         if (light <= 0) return original;

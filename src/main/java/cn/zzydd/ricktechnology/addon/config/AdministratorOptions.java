@@ -7,8 +7,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** The gear submits only edited fields. Check those fields against the latest file before replacing it. */
 public enum AdministratorOptions {
@@ -23,6 +21,11 @@ public enum AdministratorOptions {
     WALL("相位","墙内附加费","传送液次数，最多两位小数。","voidWallUsesPerSecond",0,10000,false,s->s.voidPhase().wall()),
     INTERVAL("相位","多久涨一次","秒，零关闭涨价。","voidIncreaseIntervalSeconds",0,3600,false,s->s.voidPhase().increaseSeconds()),
     INCREASE("相位","每档增加的秒费","按已经入相的时间计算，从下次扣费生效。","voidIncreaseUsesPerSecond",0,10000,false,s->s.voidPhase().increaseUses()),
+    BOOST("相位","入相加速","初始加速百分比。20 表示加速 20%，0 使用常速。按个人负荷衰减，关闭涨价不影响移速。","voidBoostPercent",0,100,true,s->s.voidPhase().speed().boostPercent()),
+    BOOST_TIME("相位","加速衰减秒数","从初始加速降至常速的秒数。0 跳过加速，立即从常速进入减速段。","voidBoostSeconds",0,3600,true,s->s.voidPhase().speed().boostSeconds()),
+    SLOW("相位","最大减速","相位最大减速百分比，填正数。0 保持常速，墙内额外减速单独计算。","voidSlowPercent",0,100,true,s->s.voidPhase().speed().slowPercent()),
+    SLOW_TIME("相位","减速过渡秒数","从常速降至最大减速的秒数。0 关闭减速段，加速结束后保持常速。","voidSlowSeconds",0,3600,true,s->s.voidPhase().speed().slowSeconds()),
+    WALL_SLOW("相位","墙内额外减速","在墙内额外扣除的百分点。加速时也扣，离墙立即取消，0 关闭。","voidWallSlowPercent",0,100,true,s->s.voidPhase().speed().wallPercent()),
     HEALTH("瑞城","新瑞克生命上限","出生时使用，已有瑞克保留已有生命。","citadelRickMaxHealth",1,200,false,s->s.citadel().maxHealth()),
     RETAINED("宇宙管理","宇宙保留上限","下调约束后续创建。","parallelMaxRetained",1,Integer.MAX_VALUE,true,s->s.universe().maxRetained()),
     MOUNTED("宇宙管理","同时挂载上限","不可超过保留上限。已有宇宙内玩家可继续活动。","parallelMaxMounted",1,Integer.MAX_VALUE,true,s->s.universe().maxMounted()),
@@ -60,7 +63,7 @@ public enum AdministratorOptions {
         var latest=AddonConfigFile.read(file);
         if(latest.failure()!=null)throw new IOException("服务器配置读取失败",latest.failure());
         var merged=new LinkedHashMap<>(snapshot(latest.settings()));
-        var writes=new LinkedHashMap<AdministratorOptions,String>();
+        var writes=new LinkedHashMap<String,String>();
         for(var e:edits.entrySet()){
             AdministratorOptions field=null;
             for(var option:values())if(option.key.equals(e.getKey())){field=option;break;}
@@ -68,26 +71,12 @@ public enum AdministratorOptions {
             if(field==COOLING&&!latest.settings().emergencyAftermath().enabled())throw new IllegalArgumentException("热量冷却已在配置文件关闭");
             String number=field.normalized(e.getValue());
             merged.put(field.key,number);
-            writes.put(field,(field==DECAY||field==LOSS)?new BigDecimal(number).movePointLeft(2).toPlainString():number);
+            writes.put(field.key,(field==DECAY||field==LOSS)?new BigDecimal(number).movePointLeft(2).toPlainString():number);
         }
         requireOrder(merged,REFILL_TIME_MIN,REFILL_TIME_MAX);
         requireOrder(merged,REFILL_MIN,REFILL_MAX);
         requireOrder(merged,MOUNTED,RETAINED);
-        String original=Files.readString(file),updated=original;
-        if(!original.equals(expected))throw new IOException("配置文件已更新，请重试");
-        // The config supports root scalar settings. Never replace a same-named key inside a TOML table.
-        Matcher section=Pattern.compile("(?m)^\\h*\\[").matcher(updated);
-        int end=section.find()?section.start():updated.length();
-        String root=updated.substring(0,end),tables=updated.substring(end);
-        for(var write:writes.entrySet()){
-            String key=write.getKey().key;
-            Pattern assignment=Pattern.compile("(?m)^(\\h*[\"']?"+key+"[\"']?\\h*=\\h*)[^#\\r\\n]*?(\\h*(?:#.*)?)(?=\\r?$)");
-            Matcher m=assignment.matcher(root);
-            if(m.find())root=root.substring(0,m.start())+m.group(1)+write.getValue()+m.group(2)+root.substring(m.end());
-            else root+=(root.contains("\r\n")?"\r\n":"\n")+key+" = "+write.getValue()+(root.contains("\r\n")?"\r\n":"\n");
-        }
-        updated=root+tables;
-        if(!original.equals(updated)&&!AddonConfigFile.rewriteIfUnchanged(file,original,updated))throw new IOException("配置文件刚被其他程序修改，请重试");
+        if(!AddonConfigFile.writeNumbersIfUnchanged(file,expected,writes))throw new IOException("配置文件已更新，请重试");
     }
     private static void requireOrder(Map<String,String> merged,AdministratorOptions lower,AdministratorOptions upper){
         if(new BigDecimal(merged.get(lower.key)).compareTo(new BigDecimal(merged.get(upper.key)))>0)

@@ -1,5 +1,6 @@
 package cn.zzydd.ricktechnology.addon.client;
 
+import cn.zzydd.mcmod.rick_technology.client.api.GunModelDefinition;
 import java.util.Objects;
 
 /** Two instances in WeaponPresentation, never a per-player global cache. Monotonic clock is injected
@@ -8,22 +9,24 @@ final class WeaponPoseState {
     static final long DRAW_NANOS=530_000_000L, REMOVE_NANOS=430_000_000L;
     static final long SHOT_NANOS=700_000_000L, FLASH_NANOS=50_000_000L;
     private Object gun;
+    private GunModelDefinition definition;
     private boolean installed;
     private long transition,shot=Long.MIN_VALUE,flash=Long.MIN_VALUE,stop=Long.MIN_VALUE;
     private double from,fromDraw;
     private int mode;
     private boolean flashSubmitted;
 
-    void update(Object key,boolean enabled,long now){
-        if(!Objects.equals(gun,key)){
-            reset();gun=key;
+    void update(Object key,GunModelDefinition model,boolean enabled,long now){
+        // A visual swap keeps the physical UUID. Never replay the old model's arm or flash after it.
+        if(!Objects.equals(gun,key)||definition!=model){
+            reset();gun=key;definition=model;
         }
         if(installed==enabled)return;
         double oldWeight=weight(now),oldDraw=drawProgress(now);
         from=oldWeight;fromDraw=oldWeight>0?oldDraw:0;installed=enabled;transition=now;
         if(!enabled)flash=Long.MIN_VALUE;
     }
-    void reset(){gun=null;installed=false;from=fromDraw=0;transition=0;shot=flash=stop=Long.MIN_VALUE;flashSubmitted=false;}
+    void reset(){gun=null;definition=null;installed=false;from=fromDraw=0;transition=0;shot=flash=stop=Long.MIN_VALUE;flashSubmitted=false;}
     boolean fired(int mode,long now){
         if(!installed||gun==null||mode<0||mode>2)return false;
         this.mode=mode;shot=flash=now;stop=Long.MIN_VALUE;flashSubmitted=false;return true;

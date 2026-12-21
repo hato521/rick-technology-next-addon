@@ -27,6 +27,8 @@ public final class VoidPolicyTest {
         public int rtaddon$voidDepth(){return 8;}public void rtaddon$voidDepth(int v){}
         public boolean rtaddon$voidBreaking(){return false;}public void rtaddon$voidBreaking(boolean v){}
         public Vec3 rtaddon$voidOrigin(){return null;}public void rtaddon$voidOrigin(Vec3 v){}
+        public void rtaddon$voidSpeed(PhaseSpeedSample value){}
+        public double rtaddon$voidReduction(){return 0;}
         public boolean rtaddon$voidWall(){return false;}public void rtaddon$voidWall(boolean v){}
         public boolean rtaddon$voidRecovery(){return false;}public void rtaddon$voidRecovery(boolean v){}
     }

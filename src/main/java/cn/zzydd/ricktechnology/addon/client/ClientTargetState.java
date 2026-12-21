@@ -35,6 +35,14 @@ public final class ClientTargetState {
     public static boolean waiting(Screen screen) { return request!=null && request.screen()==screen; }
 
     public static void receive(Object message) {
+        if(message instanceof AddonNetwork.OwnerCue cue){OwnerSounds.receive(cue);return;}
+        if (message instanceof cn.zzydd.ricktechnology.addon.network.FieldPassagePackets.Quote quote) {
+            PassageRow.receive(quote);
+            return;
+        }
+        if(message instanceof cn.zzydd.ricktechnology.addon.network.CustomsPackets.Page page){
+            ManifestScreen.receive(page);return;
+        }
         if(message instanceof cn.zzydd.ricktechnology.addon.network.ResearchPackets.View view){
             ResearchScreen.receive(view);return;
         }
@@ -69,6 +77,7 @@ public final class ClientTargetState {
         ClientEmergencyState.receive(message);
         if(message instanceof cn.zzydd.ricktechnology.addon.prime.PrimeInvitation.Open open) PrimeDialogue.open(open.actor());
         if(message instanceof AddonNetwork.AftermathSync aftermath)ClientAftermath.receive(aftermath);
+        if(message instanceof cn.zzydd.ricktechnology.addon.phase.PhaseSpeedSample sample)ClientVoidState.speed(sample);
         if(message instanceof AddonNetwork.VoidSync phase)ClientVoidState.receive(phase);
         if(message instanceof AddonNetwork.WeaponBeam beam)WeaponVisuals.receive(beam);
         if(message instanceof AddonNetwork.PortalFailure failure)FailureSmoke.receive(failure);

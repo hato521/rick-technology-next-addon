@@ -1,5 +1,7 @@
 package cn.zzydd.ricktechnology.addon.citadel.trade;
 
+import cn.zzydd.ricktechnology.addon.api.CabinetFinds;
+import java.util.HashSet;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 
@@ -11,7 +13,6 @@ import cn.zzydd.ricktechnology.addon.citadel.trade.CitadelTradePolicy.PricedOffe
 import cn.zzydd.ricktechnology.addon.server.RefundService;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Item;
@@ -38,10 +39,14 @@ public final class CitadelTradeOffers {
     }
 
     public static void validateCatalog() {
+        var ids = new HashSet<String>();
         for (Entry entry : CitadelTradeCatalog.entries()) {
             try {
+                if (!ids.add(entry.id()) || entry.weight() < 1 || entry.maxUses() < 1 || entry.primary() == null) {
+                    throw new IllegalStateException("Invalid Citadel trade entry: " + entry.id());
+                }
                 Item result = item(entry.itemId());
-                if (entry.count() < 1 || entry.count() > new ItemStack(result).getMaxStackSize()) {
+                if (result == Items.AIR || entry.count() < 1 || entry.count() > new ItemStack(result).getMaxStackSize()) {
                     throw new IllegalStateException("Invalid trade result count for " + entry.itemId());
                 }
                 if (entry.resultKind() == CitadelTradeCatalog.ResultKind.PORTAL_GUN && !(result instanceof PortalGunItem)) {
@@ -50,12 +55,42 @@ public final class CitadelTradeOffers {
                 if (entry.resultKind() == CitadelTradeCatalog.ResultKind.INVISIBILITY && result != Items.POTION) {
                     throw new IllegalStateException("Expected a drinkable potion: " + entry.itemId());
                 }
-                CitadelTradePolicy.price(entry, 1.0, 0, CitadelTradeOffers::stackLimit);
+                // Resolve each payment through its own registry ID, including the base mod's smelted crystals.
+                CitadelTradePolicy.price(entry, 1.0, 0, id -> {
+                    Item payment = item(id);
+                    if (payment == Items.AIR || payment instanceof PortalGunItem) {
+                        throw new IllegalStateException("Invalid Citadel payment item: " + id);
+                    }
+                    return new ItemStack(payment).getMaxStackSize();
+                });
             } catch (RuntimeException failure) {
                 Diagnostics.error("CITADEL_TRADE_CATALOG_INVALID", failure, "entry", entry.id(), "result", entry.itemId());
                 throw failure;
             }
         }
+    }
+
+    /** Append guaranteed city goods once, using the same quote as the random stock.
+     * No additional draw, so catalog selection and the next resident are unaffected. */
+    public static void addCitySupplies(MerchantOffers offers, double multiplier, int percent) {
+        offers.add(supply(cn.zzydd.ricktechnology.addon.research.ResearchItems.eraser(), 6, multiplier, percent));
+        offers.add(supply(new ItemStack(cn.zzydd.ricktechnology.addon.upgrade.UpgradeRegistry.CUSTOMS_SEAL.get()),
+                2, multiplier, percent));
+    }
+
+    public static void addCabinetOffer(MerchantOffers offers,double multiplier,int percent,long birthSeed){
+        var shell=CabinetFinds.roll(CabinetFinds.Source.CITADEL,birthSeed);
+        if(!shell.isEmpty())offers.add(supply(shell,8,multiplier,percent,1));
+    }
+
+    private static MerchantOffer supply(ItemStack result, int diamonds, double multiplier, int percent) {
+        return supply(result,diamonds,multiplier,percent,3);
+    }
+    private static MerchantOffer supply(ItemStack result,int diamonds,double multiplier,int percent,int stock){
+        var payment = new CitadelTradeCatalog.Payment(CitadelTradeCatalog.Currency.DIAMOND, diamonds);
+        var cost = new ItemStack(Items.DIAMOND);
+        cost.setCount(CitadelTradePolicy.supplyPrice(payment, multiplier, percent, cost.getMaxStackSize()));
+        return new MerchantOffer(cost, ItemStack.EMPTY, result, stock, 0, CitadelTradePolicy.REPUTATION_MULTIPLIER);
     }
 
     public static MerchantOffers create(CitadelTradePolicy.Roll roll, RandomGenerator random) {
@@ -80,7 +115,7 @@ public final class CitadelTradeOffers {
 
     public static void applyReputation(MerchantOffers residentOffers, int reputation) {
         for (MerchantOffer offer : residentOffers) {
-            offer.setSpecialPriceDiff(-Mth.floor(reputation * offer.getPriceMultiplier()));
+            offer.setSpecialPriceDiff(CitadelTradePolicy.reputationAdjustment(reputation,offer.getPriceMultiplier()));
         }
     }
 

@@ -1,10 +1,17 @@
 # Rick Technology Next Addon
 
-**December 14, 2026 · 1.5.3** — Choose a saved destination from the quick wheel, or use cross-dimensional research to unlock upgrades. New parallel worlds center their border on the first portal destination. Return trips now handle equipped Traveler’s Backpacks and large item stacks.
-
-Use matching December 14 builds on the client and server. The add-on requires Next 1.0.3. BTC 0.0.2beta7 is optional.
-
 [简体中文](README.zh-CN.md) · [Downloads](../../releases) · [Required base mod](https://github.com/hato521/rick-technology-next)
+
+## 1.5.4beta15 · What’s new
+
+Requires [Next 1.0.4beta11](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.4beta11). Match client and server versions. BTC 0.0.2beta8 is optional. No Citadel resident or Rick Prime recordings. The heat alarm is synthesized.
+
+- **Protect a sample on the way home.** Buy a Customs Sample Seal in the Citadel. Hold a newly collected stackable sample in your main hand and the seal in your offhand. Sneak and right-click the air to open the Manifest. Choose Declare sample, then pack both items once confirmed. A seal is spent only when it saves one extra item from decay, once per expedition.
+- **Preview the cost of a new universe.** The first portal costs the equivalent of 8 openings for a matching seed or 16 for a different seed, including a nonrefundable exploration fee. Once the portal opens, share the universe. All later visitors pay the normal fare.
+- **Set a course home.** Choose Return on the control panel to target your departure point. Visit the Overworld, Nether and End of one universe on a single expedition and return for a research point.
+- **Burst into Void Phase.** Start up to 20% faster in open space at low load. The boost fades with use. Server owners can set slowdown and wall resistance to zero to keep just the boost.
+- **Listen for cooldowns and heat.** Distinct cues mark phase readiness and Reflex Phase activation. Three beeps warn you when crossing your emergency portal brings heat to the limit.
+- **Inspect a different model.** Green guns now use model-specific grips and animations. Try the two-handed inspection and spin with the early prototype.
 
 **Open a portal to a friend, escape in free fall, or take your upgraded Portal Gun to the Citadel of Ricks.**
 
@@ -22,20 +29,20 @@ This is the companion add-on maintained for [Rick Technology Next](https://githu
 
 ## Installation
 
-Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install [Rick Technology Next 1.0.3](https://github.com/hato521/rick-technology-next/releases) and add-on 1.5.3 on both the client and any dedicated server. For optional ping targeting, install **Ping-Wheel-1.12.1-forge-1.20.1.jar** on both sides.
+Minecraft Java 1.20.1, Forge 47.4.x and Java 17. Install [Rick Technology Next 1.0.4beta11](https://github.com/hato521/rick-technology-next/releases) and add-on 1.5.4beta15 on both the client and any dedicated server. For optional ping targeting, install **Ping-Wheel-1.12.1-forge-1.20.1.jar** on both sides.
 
-The GitHub build omits Citadel resident and Rick Prime voice recordings. Other game sound effects and dialogue timing are retained.
+The GitHub build omits Citadel resident and Rick Prime voice recordings. Dialogue timing is preserved. The heat alarm uses a new synthesized tone.
 
-[License](LICENSE) · [Third-party credits](THIRD_PARTY_NOTICES.txt)
+[License 1.1](LICENSE) · [Third-party credits](THIRD_PARTY_NOTICES.txt)
 
 ## Building from source
 
-This [source tree](src/main) targets the public no-voice 1.5.3 build. It requires [Rick Technology Next 1.0.3](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.3). The 86 resident events and 11 Rick Prime events keep their timing with a silent clip.
+This [source tree](src/main) targets the public no-voice 1.5.4beta15 build. It requires [Rick Technology Next 1.0.4beta11](https://github.com/hato521/rick-technology-next/releases/tag/v1.0.4beta11). The 86 resident events and 11 Rick Prime events keep their timing with a silent clip.
 
 Use JDK 17, Python 3.10 or later, the matching base JAR and an installed Forge 47.4.27 server. From this repository, run the following command with the actual paths to the two JARs.
 
 ```sh
-python -X utf8 build.py --base /path/to/next-1.0.3.jar --forge-runtime /path/to/forge-1.20.1-47.4.27-server.jar
+python -X utf8 build.py --base /path/to/next-1.0.4beta11.jar --forge-runtime /path/to/forge-1.20.1-47.4.27-server.jar
 ```
 
 The script prepares dependencies from `dependencies.lock.json` and writes the output to `dist/`. Use the patched Forge server JAR under the server's `libraries/net/minecraftforge/forge/` directory. BTC and Ping Wheel are optional.

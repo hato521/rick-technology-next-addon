@@ -31,6 +31,23 @@ final class ResidentJourney {
 
     boolean busy() { return stage != Stage.IDLE; }
 
+    // A late buyer may interrupt a voluntary exit until Rick actually crosses.
+    // Do not turn arrival, escape, a forced return or an already-entered door into a trade.
+    boolean mayPauseForTrade() {
+        return departure == Departure.NORMAL && (stage == Stage.OBSERVING || stage == Stage.DRAWING
+                || stage == Stage.FRONT || stage == Stage.FLOOR);
+    }
+
+    void pauseForTrade(CitadelResident resident) {
+        if (!mayPauseForTrade()) return;
+        close();
+        resident.getNavigation().stop();
+        stage = Stage.IDLE;
+        elapsed = floorAttempts = walkingTicks = 0;
+        // Keep the elapsed lifetime. CitadelResident resumes its exit after the last portal disappears.
+        Diagnostics.debug("CITADEL_EXIT_PAUSED_FOR_TRADE", "resident", resident.getUUID());
+    }
+
     boolean arrive(CitadelResident resident, ServerLevel level, BlockPos feet, BlockPos exit) {
         Vec3 anchor = Vec3.atBottomCenterOf(feet);
         resident.gear.showPortalGun(resident);

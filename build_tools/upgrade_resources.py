@@ -19,13 +19,13 @@ def verify(root, base):
     items = ("infinite_green_reagent_module", "infinite_yellow_reagent_module", "anti_crush_module", "into_the_void_upgrade", "interdimensional_anchor_upgrade")
     with zipfile.ZipFile(base) as archive:
         anchor=json.loads((resources/f"data/{namespace}/recipes/interdimensional_anchor_upgrade.json").read_text())
-        assert anchor["type"]=="minecraft:crafting_shaped" and anchor["pattern"]==["QSQ","UPU","ENE"]
+        assert anchor["type"]=="minecraft:crafting_shaped" and anchor["pattern"]==["EPE","AHA","CNC"]
         assert anchor["key"]=={letter:{"item":item} for letter,item in {
-            "Q":"rick_technology:quantum_locator_chip","S":"rick_technology:space_stabilizer",
-            "U":"rick_technology:super_aether","P":"rick_technology:portal_core",
+            "P":"minecraft:recovery_compass","A":"rick_technology:sub_aether",
+            "H":"minecraft:heart_of_the_sea","C":"rick_technology:super_aether_crystal",
             "E":"minecraft:echo_shard","N":"minecraft:nether_star"}.items()}
         assert anchor["result"]=={"item":f"{namespace}:interdimensional_anchor_upgrade","count":1}
-        for item in ("quantum_locator_chip","space_stabilizer","super_aether","portal_core"):
+        for item in ("sub_aether","super_aether_crystal"):
             assert f"assets/rick_technology/models/item/{item}.json" in archive.namelist()
         for color in ("green", "yellow"):
             recipe = json.loads((resources / f"data/{namespace}/recipes/infinite_{color}_reagent_module.json").read_text())
@@ -78,7 +78,7 @@ def verify(root, base):
         assert labels[f"item.{namespace}.interdimensional_anchor_upgrade"]==("跨维锚定模块" if lang=="zh_cn" else "Interdimensional Anchor Upgrade")
         assert labels[f"tooltip.{namespace}.module_anchor"] and labels[f"message.{namespace}.universe.module_required"]
         if lang=="zh_cn":
-            assert labels[f"tooltip.{namespace}.module_anchor"]=="将传送枪的目标锁定到其他平行现实。允许发现、定位与再次访问平行宇宙。"
+            assert labels[f"tooltip.{namespace}.module_anchor"]=="允许发现、定位与重访平行宇宙。同源首门共 8 次，异源共 16 次，已开拓宇宙只付普通门票。"
     modifier = json.loads((resources / f"data/{namespace}/loot_modifiers/ancient_city_module.json").read_text())
     assert modifier == {"type": f"{namespace}:ancient_city_module", "conditions": [
         {"condition": "forge:loot_table_id", "loot_table_id": "minecraft:chests/ancient_city"}]}

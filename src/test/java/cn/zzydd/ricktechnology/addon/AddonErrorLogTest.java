@@ -1,13 +1,12 @@
 package cn.zzydd.ricktechnology.addon;
 
-import cn.zzydd.ricktechnology.addon.logging.AddonFileLog;
-import cn.zzydd.ricktechnology.addon.logging.GameLogBridge;
+import cn.zzydd.mcmod.rick_technology.logging.ModFileLog;
+import cn.zzydd.mcmod.rick_technology.logging.GameLogBridge;
+import cn.zzydd.mcmod.rick_technology.api.RickDiagnostics;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.config.builder.api.ConfigurationBuilderFactory;
-import org.apache.logging.log4j.core.impl.Log4jLogEvent;
-import org.apache.logging.log4j.message.SimpleMessage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletionException;
@@ -15,10 +14,11 @@ import java.util.concurrent.CompletionException;
 /** Standalone real-Log4j regression; leaves ERROR/FATAL evidence on disk, without a Minecraft server. */
 public final class AddonErrorLogTest {
     public static void main(String[] args) throws Exception {
+        Diagnostics.initialize();
         Path directory=Path.of(args.length==0?"build/test-addon-errors":args[0]);
         Files.createDirectories(directory);
         attribution();
-        try(AddonFileLog file=AddonFileLog.open(directory,"server",false)) {
+        try(ModFileLog file=ModFileLog.open(directory,"server",false)) {
             file.logger().info("QUIET_INFO");file.logger().warn("QUIET_WARN");file.logger().debug("QUIET_DEBUG");
             file.logger().error("QUIET_ERROR_WITH_CAUSE",crash());
             file.logger().fatal("QUIET_FATAL_WITH_CAUSE",crash());
@@ -68,10 +68,11 @@ public final class AddonErrorLogTest {
         builder.add(builder.newRootLogger(Level.INFO).add(builder.newAppenderRef("GameFile")));
         game.start(builder.build(false));
         Path logDirectory=Files.createTempDirectory(directory,"diagnostics-");
-        Diagnostics.setDebug(false);
-        Diagnostics.initialize(logDirectory,"server");
+        cn.zzydd.mcmod.rick_technology.Diagnostics.setDebug(false);
+        cn.zzydd.mcmod.rick_technology.Diagnostics.initialize(logDirectory,"server");
         Path log;
         try(var paths=Files.list(logDirectory)) { log=paths.findFirst().orElseThrow(); }
+        exerciseUnifiedLog(logDirectory, log, game);
         var nativeLog=game.getLogger("net.minecraft.server.MinecraftServer");
         Throwable failure=crash();
         var suppressed=foreign("SUPPRESSED_DETAIL");
@@ -86,17 +87,17 @@ public final class AddonErrorLogTest {
         nativeLog.warn("QUIET_BRIDGE_WARN",failure);
         nativeLog.error("FOREIGN_ERROR_MUST_STAY_IN_GAME",foreign("foreign"));
         int[] nativeCalls={0};
-        Diagnostics.observeServerError("HOOK_NATIVE_ERROR",failure,()->{
+        RickDiagnostics.observeServerError("HOOK_NATIVE_ERROR",failure,()->{
             nativeCalls[0]++;
             nativeLog.error("HOOK_NATIVE_ERROR",failure);
         });
-        Diagnostics.observeServerError("FOREIGN_HOOK_MUST_STAY_IN_GAME",foreign("foreign"),()->{
+        RickDiagnostics.observeServerError("FOREIGN_HOOK_MUST_STAY_IN_GAME",foreign("foreign"),()->{
             nativeCalls[0]++;
             nativeLog.error("FOREIGN_HOOK_MUST_STAY_IN_GAME");
         });
         var nativeFailure=new IllegalStateException("native operation must propagate");
         try {
-            Diagnostics.observeServerError("HOOK_ORIGINAL_THROW",failure,()->{ nativeCalls[0]++;throw nativeFailure; });
+            RickDiagnostics.observeServerError("HOOK_ORIGINAL_THROW",failure,()->{ nativeCalls[0]++;throw nativeFailure; });
             throw new AssertionError("native exception swallowed");
         } catch(IllegalStateException caught) { check(caught==nativeFailure,"original exception identity"); }
         nativeLog.error("BRIDGE_AFTER_THROW",failure);
@@ -114,7 +115,7 @@ public final class AddonErrorLogTest {
             &&nativeText.contains("FOREIGN_HOOK_MUST_STAY_IN_GAME"),"native log output retained");
         // Reproduce the missing-tap/late-shutdown condition, not a different mod or a stub logger.
         game.stop();
-        Diagnostics.observeServerError("AFTER_GAME_LOG_SHUTDOWN",failure,()->nativeCalls[0]++);
+        RickDiagnostics.observeServerError("AFTER_GAME_LOG_SHUTDOWN",failure,()->nativeCalls[0]++);
         Diagnostics.error("DIRECT_AFTER_GAME_LOG_SHUTDOWN",failure);
         text=Files.readString(log);
         check(nativeCalls[0]==4&&text.contains("AFTER_GAME_LOG_SHUTDOWN")
@@ -123,10 +124,77 @@ public final class AddonErrorLogTest {
         System.out.println("EVIDENCE "+log);
     }
 
+    private static void exerciseUnifiedLog(Path dir,Path log,LoggerContext game)throws Exception {
+        var other=RickDiagnostics.register("example_weather","example.weather","weather$");
+        var root=game.getLogger("minecraft");
+        var shared=crash();
+        shared.setStackTrace(new StackTraceElement[]{new StackTraceElement(
+                "cn.zzydd.mcmod.rick_technology.portal.PortalEntity","tick","PortalEntity.java",44)});
+        root.error("BOTH_MODULES",shared);
+        root.error("rick_technology_btc FOREIGN_PREFIX");
+        root.error("rick_technology_addon_2 FOREIGN_SIMILAR");
+        root.error("example_weather REGISTERED_ERROR");
+        String initial=Files.readString(log);
+        check(occurrences(initial,"BOTH_MODULES")==1 && initial.contains("[BASE+ADDON]"),
+                "one event attributed to both mods");
+        check(initial.contains("[example_weather]")&&initial.contains("REGISTERED_ERROR"),"third party attribution");
+        check(!initial.contains("FOREIGN_"),"ID boundaries");
+        check(!other.isDetailed() && !Diagnostics.isDetailed(),"initial gate");
+        Path record=dir.resolve("recording-test.log");
+        cn.zzydd.mcmod.rick_technology.Diagnostics.startRecording(record);
+        check(other.isDetailed() && Diagnostics.isDetailed(),"recording opens both gates");
+        cn.zzydd.mcmod.rick_technology.Diagnostics.debug("BASE_REQUEST id={}",21);
+        Diagnostics.info("ADDON_REQUEST","pair",21,"specific","line\nbreak");
+        other.info("THIRD_PARTY","probe",true);
+        root.error("RECORDED_SHARED",shared);
+        cn.zzydd.mcmod.rick_technology.Diagnostics.setDebug(true);
+        cn.zzydd.mcmod.rick_technology.Diagnostics.setDebug(false);
+        check(other.isDetailed() && Diagnostics.isDetailed(),"hot change during recording");
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            var jobs=new java.util.ArrayList<java.util.concurrent.Future<?>>();
+            for(int worker=0;worker<4;worker++) {
+                int source=worker;
+                jobs.add(pool.submit(()->{
+                    for(int i=0;i<80;i++) {
+                        cn.zzydd.mcmod.rick_technology.Diagnostics.info("BASE_BATCH seq={}-{}",source,i);
+                        Diagnostics.info("ADDON_BATCH","seq",source+"-"+i);
+                    }
+                }));
+            }
+            for(var job:jobs)job.get();
+        } finally { pool.shutdown(); }
+        String window=Files.readString(log);
+        check(window.lines().filter(l->l.contains("BASE_BATCH seq=")).count()==320
+                &&window.lines().filter(l->l.contains("ADDON_BATCH seq=")).count()==320,"concurrent paired writes");
+        String payload="z".repeat(16384);
+        for(int i=0;i<560;i++) Diagnostics.info("ROLLED","index",i,"body",payload);
+        cn.zzydd.mcmod.rick_technology.Diagnostics.stopRecording();
+        check(!other.isDetailed() && !Diagnostics.isDetailed(),"latest level restored");
+        Diagnostics.info("QUIET_AFTER_STOP");
+        String text=Files.readString(record);
+        check(text.contains("[BASE] BASE_REQUEST id=21")
+                &&text.contains("[ADDON] event=ADDON_REQUEST pair=21 specific=line break")
+                &&text.contains("[example_weather] event=THIRD_PARTY") && occurrences(text,"RECORDED_SHARED")==1,
+                "one combined transcript");
+        check(occurrences(text,"BASE_BATCH seq=")==320&&occurrences(text,"ADDON_BATCH seq=")==320,
+                "concurrent transcript writes");
+        check(occurrences(text,"event=ROLLED ")==560 && occurrences(text,"录制开始")==1 && occurrences(text,"录制结束")==1,
+                "complete recording despite rotation");
+        try(var files=Files.list(dir)){
+            check(files.count()==5,"one active file, three archives and one recording");
+        }
+        cn.zzydd.mcmod.rick_technology.Diagnostics.startRecording(dir.resolve("again.log"));
+        cn.zzydd.mcmod.rick_technology.Diagnostics.setDebug(true);
+        cn.zzydd.mcmod.rick_technology.Diagnostics.stopRecording();
+        check(Diagnostics.isDetailed(),"latest true level restored");
+        cn.zzydd.mcmod.rick_technology.Diagnostics.setDebug(false);
+        System.out.println("PASS combined timeline: cross-mod attribution once, third-party channel, 640 concurrent events, recording, rotation, live gate restore");
+    }
+
     private static boolean related(Throwable error) {
-        return GameLogBridge.related(Log4jLogEvent.newBuilder().setLoggerName("net.minecraft.server.MinecraftServer")
-            .setLevel(Level.ERROR).setMessage(new SimpleMessage("Encountered an unexpected exception"))
-            .setThrown(error).build());
+        return GameLogBridge.sources("net.minecraft.server.MinecraftServer", "Unexpected exception", error)
+                .contains("ADDON");
     }
 
     private static Throwable crash() {

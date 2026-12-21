@@ -82,8 +82,9 @@ public final class Research {
         if(event.getEntity() instanceof ServerPlayer p)OPEN.remove(p.getUUID());
     }
     @SubscribeEvent public static void stopped(ServerStoppedEvent e){OPEN.clear();}
-    public static void returned(ServerPlayer p,boolean surveyed){
-        earn(p,Study.RETURN|(surveyed?Study.SURVEY:0));
+    public static void returned(ServerPlayer p,boolean home,boolean surveyed){
+        int awards=Study.returnAwards(home,surveyed);
+        if(awards!=0)earn(p,awards);
     }
     private static void earn(ServerPlayer p,int source){
         Study old=study(p),next=old.earn(source);
@@ -115,6 +116,12 @@ public final class Research {
     }
     private static boolean nearby(ServerPlayer p,BlockPos pos){return p.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos))<=36;}
     private static long now(ServerPlayer p){return p.server.overworld().getGameTime();}
+
+    /** A manifest reads only this player's inventory, from a live research menu or a held seal. */
+    public static boolean viewing(ServerPlayer player) {
+        Session session=OPEN.get(player.getUUID());
+        return session!=null && session.valid(player);
+    }
 
     /** Bound to the actual menu or item in hand, and the actual placed lab in the live world. */
     private static final class Session {

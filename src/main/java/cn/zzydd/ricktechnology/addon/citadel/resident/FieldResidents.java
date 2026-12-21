@@ -155,7 +155,7 @@ public final class FieldResidents extends SavedData {
             Diagnostics.debug("FIELD_RESIDENT_ASSOCIATED", "resident", group.resident.getUUID(), "player", id, "universe", universe);
         } else if (visit.failed()) {
             Diagnostics.debug("FIELD_RESIDENT_RETRIES_EXHAUSTED", "player", id, "universe", universe);
-            if (AddonConfig.settings().debug()) UniverseNetwork.toast(player, Component.translatable("message.rick_technology_addon.field_retry"), false);
+            if (AddonConfig.settings().moreDebugInfo()) UniverseNetwork.toast(player, Component.translatable("message.rick_technology_addon.field_retry"), false);
         }
     }
 

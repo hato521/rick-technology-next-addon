@@ -79,6 +79,8 @@ public final class CitadelResidents {
         MinecraftForge.EVENT_BUS.addListener(CitadelResidents::tick);
         MinecraftForge.EVENT_BUS.addListener(FieldResidents::tick);
         MinecraftForge.EVENT_BUS.addListener(FieldResidents::changedDimension);
+        MinecraftForge.EVENT_BUS.addListener(FieldPassage::tick);
+        MinecraftForge.EVENT_BUS.addListener(FieldPassage::stop);
     }
 
     public static void bind(ResourceKey<Level> dimension, ToIntBiFunction<ServerLevel, BlockPos> districts,
@@ -114,6 +116,10 @@ public final class CitadelResidents {
     private static void join(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         Entity entity = event.getEntity();
+        if (entity instanceof cn.zzydd.mcmod.rick_technology.portal.PortalEntity portal && portal.isPersonalPassage()) {
+            FieldPassage.track(level,portal);
+            return;
+        }
         if (!(entity instanceof CitadelResident || entity instanceof ResidentDoor || entity instanceof ResidentShot)) return;
         if (event.loadedFromDisk()) {
             event.setCanceled(true);

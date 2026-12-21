@@ -76,7 +76,7 @@ public final class DynamicModuleRuntimeTest {
         java.nio.file.Files.writeString(java.nio.file.Path.of("build/test-dynamic-module.result.txt"),"PASS dynamic native module integration: resource changes, capacity reload, same-tick save/transfer, virtual account, quiet rescale, fixed/dynamic round trip, cycle boundary, transient handle copy/transfer/generation/weak collection; 1..slot-capacity stacked speeds, no amount/random multiplication, old-rate settlement, immutable autosaves, quiet state, native transfer/resume/final removal\n");
     }
     private void options(ModuleOptions options)throws Exception {
-        current.set(null,new AddonConfigFile.Settings(settings.debug(),settings.maxBindingsPerPlayer(),
+        current.set(null,new AddonConfigFile.Settings(settings.moreDebugInfo(),settings.maxBindingsPerPlayer(),
             settings.ySearchMaxAttempts(),settings.ySearchMaxTicks(),settings.ySafeBlocks(),settings.emergencyChunkLoading(),
             settings.pingTeleportSeconds(),settings.pingBlockedBlocks(),settings.emergencyOpenTicks(),settings.emergencyFallMinHeight(),
             options,settings.ySearchEnabled(),settings.moduleOverloadRefund(),settings.voidPhase()));

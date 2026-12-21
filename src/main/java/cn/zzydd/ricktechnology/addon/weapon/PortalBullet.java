@@ -186,10 +186,10 @@ public final class PortalBullet extends AbstractArrow implements IEntityAddition
     private void impact(Vec3 point,LivingEntity target){
         ServerLevel world=(ServerLevel)level();
         if(blast()){
-            WeaponDamage.blast(world,originalShooter,target==null?point:target.getBoundingBox().getCenter(),shooterVoid);
+            WeaponDamage.blast(world,originalShooter,target==null?point:target.getBoundingBox().getCenter(),shooterVoid,this);
             WeaponImpactFeedback.blast(world,point);
         }
-        else if(target!=null)WeaponDamage.single(world,originalShooter,target,shooterVoid);
+        else if(target!=null)WeaponDamage.single(world,originalShooter,target,shooterVoid,this);
         Diagnostics.debug("WEAPON_PROJECTILE_IMPACT","projectile",getUUID(),"blast",blast(),"target",target==null?null:target.getUUID(),"age",flightTicks);
         discard();
     }

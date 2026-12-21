@@ -7,8 +7,7 @@
  * {@code server/EmergencyService.java}、{@code mixin/ModNetworkingMixin.java}
  * {@code upgrade/ModuleClock.java}、{@code upgrade/ModuleStore.java}、{@code client/OverloadOverlay.java}
  * {@code upgrade/PanelExtension.java}、{@code client/GunPanel.java}
- * {@code portal/PortalHooks.java}、{@code portal/NativePortalEvents.java}
- * {@code portal/NativePortalEvents.java}、{@code server/RefundService.java}
+ * {@code upgrade/ModuleOpeningAccount.java}、{@code server/RefundService.java}
  * {@code upgrade/UpgradePower.java}、{@code phase/VoidGunSelection.java}
  * {@code phase/VoidPhase.java}
  * 此索引记录静态类型引用；事件、Mixin、资源和反射入口仍以对应注册点为准。

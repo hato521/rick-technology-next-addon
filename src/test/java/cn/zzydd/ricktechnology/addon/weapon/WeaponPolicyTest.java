@@ -54,6 +54,7 @@ final class WeaponPolicyTest {
         boolean captureHit,zeroDamage,rejectHit;int hitCount;float hitAmount;net.minecraft.world.damagesource.DamageSource hitSource;
         private Human(){super();}
         @Override public UUID getUUID(){return id;}
+        @Override public net.minecraft.world.entity.EntityType<?> getType(){return net.minecraft.world.entity.EntityType.PLAYER;}
         @Override public Level level(){return world;}
         @Override public ServerLevel serverLevel(){return world;}
         @Override public boolean isSpectator(){return false;}
@@ -127,11 +128,11 @@ final class WeaponPolicyTest {
         ItemStack protectedGun=new ItemStack(gun);CompoundTag row=new CompoundTag();row.putString("id",UpgradeKind.ANTI_CRUSH.id());row.putByte("Count",(byte)1);row.putByte("Slot",(byte)0);
         ListTag modules=new ListTag();modules.add(row);protectedGun.getOrCreateTagElement(ModuleStore.KEY).put("Items",modules);
         target.inventory.setItem(0,protectedGun);
-        assert !WeaponDamage.canHit(owner,target,false):"Installed anti-crush protects held/owned gun target";
+        assert WeaponDamage.canHit(owner,target,false):"Anti-crush protects the opening gun's ordinary doors, not its carrier in combat";
         target.inventory.setItem(0,ItemStack.EMPTY);assert WeaponDamage.canHit(owner,target,false);
         verifyRemoteLaser(unsafe,server,world,owner,target,store);
         ServerRuntime.stop(server);
-        System.out.println("PASS weapon target policy: own/reflected identity, both phase mismatch directions, void-vs-void, server PvP, team friendly-fire, offline shooter skips players but retains creatures, explicit binding and equipped anti-crush");
+        System.out.println("PASS weapon target policy, phase, PvP, teams, offline shooter, explicit binding and no immunity from carrying anti-crush");
     }
     private static void verifyRemoteLaser(sun.misc.Unsafe unsafe,Server server,World origin,Human owner,Human target,BindingStore store)throws Exception{
         World remote=(World)unsafe.allocateInstance(World.class);remote.server=server;

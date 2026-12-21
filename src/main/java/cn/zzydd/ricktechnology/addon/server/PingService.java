@@ -24,7 +24,7 @@ import java.util.UUID;
 
 /** Only transient owner-scoped marks. Never bind entities, write gun targets, or warm chunks for pings. */
 public final class PingService {
-    public record Mark(ResourceLocation dimension,UUID entity,PingPlacement.Seed seed,long trace) {}
+    public record Mark(ResourceLocation dimension,UUID entity,PingPlacement.Seed seed,long trace,long sequence) {}
     private final ServerRuntime runtime;
     private final PingMemory<Mark> marks=new PingMemory<>();
     private long skippedWithoutGun;
@@ -38,7 +38,8 @@ public final class PingService {
                 return; // No preview, policy resolution, world read, new mark or performance clock sample.
             }
             started=PerformanceTracker.begin();
-            runtime.selections.newIntent(player,"ping");
+            long sequence=runtime.selections.beginChoice(player,"ping");
+            if(sequence==0)return; // A newer selection occurred inside native cancellation.
             var dimension=player.level().dimension().location();
             if(packet.dimensionHash()!=dimension.hashCode()) {
                 Diagnostics.info("PING_REJECTED","owner",player.getUUID(),"reason","dimension_changed");return;
@@ -47,7 +48,7 @@ public final class PingService {
             var seed=new PingPlacement.Seed(packet.position(),player.getEyePosition(),player.getDirection().getOpposite());
             // Capture immutable coordinates only. Even already-loaded target blocks are not read
             // here; geometry belongs exclusively to the post-preparation firing hook.
-            Mark mark=new Mark(dimension,packet.entity(),seed,trace);
+            Mark mark=new Mark(dimension,packet.entity(),seed,trace,sequence);
             int seconds=cn.zzydd.ricktechnology.addon.network.GearSettings.ping(player);
             marks.put(player.getUUID(),mark,seconds,receivedNanos);
             cn.zzydd.mcmod.rick_technology.api.GunDisplay.operated(player,player.getMainHandItem(),AddonGunDisplay.PING);

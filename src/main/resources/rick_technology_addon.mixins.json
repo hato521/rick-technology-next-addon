@@ -10,6 +10,7 @@
     "SpringFallMixin",
     "PrimeTntBlockMixin",
     "PrimeCraftingMenuAccess",
+    "GunUpgradeRecipeMixin",
     "PrimeGiftMobMixin",
     "PrimeGiftHopperMixin",
     "ModNetworkingMixin",
@@ -19,8 +20,6 @@
     "WeaponKnockbackMixin",
     "WeaponPlayerStateMixin",
     "PortalEntityMixin",
-    "BoundArrivalMixin",
-    "PortalWeaponMixin",
     "AftermathMilkMixin",
     "ItemCooldownsMixin",
     "BtcEmergencyMixin",
@@ -95,6 +94,8 @@
     "ParallelMirrorGenerationMixin"
   ],
   "client": [
+    "PassageScreenMixin",
+    "PassageTooltipMixin",
     "ParallelClientDimensionMixin",
     "UniverseWaypointDimensionMixin",
     "UniverseHistoryDimensionMixin",

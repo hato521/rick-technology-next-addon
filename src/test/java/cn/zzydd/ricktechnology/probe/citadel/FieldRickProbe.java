@@ -157,7 +157,7 @@ public final class FieldRickProbe {
                 step(state, advance, end, 1);
             }
             check(row(state, first).getInt("Remaining") == 18_000 && row(state, first).getInt("NextDelay") == 1, "exhaustion restarts at 15 minutes");
-            check(notices == (AddonConfig.settings().debug() ? 1 : 0), "only debug sends a red exhaustion toast");
+            check(notices == (AddonConfig.settings().moreDebugInfo() ? 1 : 0), "only moreDebugInfo sends a red exhaustion toast");
             var saved = state.save(new CompoundTag());
             var restored = (FieldResidents)method(FieldResidents.class, "load", CompoundTag.class).invoke(null, saved);
             check(row(restored, first).equals(row(state, first)), "saved/reloaded clock");
@@ -216,7 +216,7 @@ public final class FieldRickProbe {
             step(state, advance, nativePlayer, 1);
             step(state, advance, first, 1);
             check(row(state, first).getInt("Remaining") == 71_999, "new residence starts over");
-            System.out.println("BETA5_FIELD_RICK_PASS debug=" + AddonConfig.settings().debug() + " redToasts=" + notices + "; 71999/72000 across A/A-nether/B-end; all eight retry intervals, Forge cancellation, NBT resume, three players, 16-block sharing/separation, unload, same/foreign transfers, 60-tick departure, skeleton/player arrows, tamed wolf and owned reputation.");
+            System.out.println("BETA5_FIELD_RICK_PASS moreDebugInfo=" + AddonConfig.settings().moreDebugInfo() + " redToasts=" + notices + "; 71999/72000 across A/A-nether/B-end; all eight retry intervals, Forge cancellation, NBT resume, three players, 16-block sharing/separation, unload, same/foreign transfers, 60-tick departure, skeleton/player arrows, tamed wolf and owned reputation.");
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         } finally {

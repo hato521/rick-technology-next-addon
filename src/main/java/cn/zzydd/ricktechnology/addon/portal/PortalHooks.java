@@ -1,10 +1,10 @@
-/** 【主附属】各本体局部Mixin共享短调用作用域和门元数据；退款/紧急/标点/高度/模块入口互相定位于本文件。
+/** 【主附属】本体发射作用域与单端事件共用门元数据。退款、紧急、标点、高度与模块入口互相定位于本文件。
  * 联动维护索引：以下路径相对 src/main/java/cn/zzydd/ricktechnology/addon/。
  * 本类直接引用：
  * {@code config/AddonConfig.java}、{@code Diagnostics.java}、{@code portal/EmergencyFall.java}
  * {@code portal/EmergencyOpening.java}、{@code server/EmergencyService.java}
  * {@code compat/EntityIdentity.java}、{@code server/EntityResolver.java}
- * {@code portal/HeightCorrection.java}、{@code upgrade/ModuleOverload.java}、{@code upgrade/ModuleStore.java}
+ * {@code upgrade/ModuleStore.java}、{@code upgrade/DiceBilling.java}、{@code weapon/PortalWeaponService.java}
  * {@code logging/PerformanceTracker.java}、{@code portal/PingBlockPolicy.java}
  * {@code portal/PingPlacement.java}、{@code server/PingService.java}、{@code portal/PortalAccess.java}
  * {@code server/PortalLedger.java}、{@code server/RefundService.java}、{@code server/SelectionService.java}
@@ -14,18 +14,21 @@
  * {@code emergency/EmergencyPassage.java}：下方 configured 的两端元数据独立持久化其首次穿越收据。
  * {@code portal/EmergencyOpening.java}、{@code portal/HeightCorrection.java}
  * {@code mixin/PortalEntityMixin.java}、{@code portal/NativePortalEvents.java}
- * {@code portal/NativePortalEvents.java}、{@code upgrade/UpgradePortals.java}
+ * {@code upgrade/ModuleOpeningAccount.java}、{@code upgrade/UpgradePortals.java}
  * {@code upgrade/UpgradePower.java}
  * 此索引记录静态类型引用；事件、Mixin、资源和反射入口仍以对应注册点为准。
  */
 
 package cn.zzydd.ricktechnology.addon.portal;
 
+import cn.zzydd.mcmod.rick_technology.api.PortalEndpoint;
+import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.Requested;
 import cn.zzydd.mcmod.rick_technology.item.gun.*;
 import cn.zzydd.mcmod.rick_technology.portal.*;
 import cn.zzydd.mcmod.rick_technology.history.PortalHistoryEntry;
 import cn.zzydd.mcmod.rick_technology.waypoint.PortalWaypointStore;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
+import cn.zzydd.ricktechnology.addon.RickTechnologyAddon;
 import cn.zzydd.ricktechnology.addon.logging.PerformanceTracker;
 import cn.zzydd.ricktechnology.addon.compat.EntityIdentity;
 import cn.zzydd.ricktechnology.addon.config.AddonConfig;
@@ -40,12 +43,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import java.util.*;
 import java.util.function.Supplier;
 
-/** Short-lived call scopes; async state belongs to the base source portal, never to a worker.
- * Linked: weapon/PortalWeaponService binds trap identity at configure and excludes weapon receipts.
- */
+/** NativePortalEvents restores this request's scope on the server thread for a delayed exit. */
+@Mod.EventBusSubscriber(modid=RickTechnologyAddon.ID)
 public final class PortalHooks {
     public static final String META="rick_technology_addon:portal";
     // Linked: PortalAdvancements attaches provenance to the real completed pair.
@@ -56,8 +60,8 @@ public final class PortalHooks {
         public final CompoundTag metadata;
         public UUID pair;
         public UUID boundEntity;
-        public PortalPlacementService.Placement placement;
-        public HeightCorrection.Request heightRequest;
+        private SelectionService.Shot pointShot;
+        PortalGunData.Target heightTarget;
         public Integer correctedY;
         public PortalGunData.Target correctedTarget;
         public PortalEntity emergencySource,emergencyTarget;
@@ -67,6 +71,12 @@ public final class PortalHooks {
         public boolean emergencyReadyChecked;
         /** Captured before native charging; zero is ordinary, one is zero-extra compensation. */
         public int fuelCost;
+        // 首门倍率只属于本次请求。收据由实际扣款账户填写，禁止从当前手持物或穿越者反推。
+        public UUID openingUniverse;
+        public int openingUses = 1;
+        public int emergencyQuote;
+        public boolean foreignAccount;
+        public cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.Receipt debit;
         public boolean refundOverload;
         public EmergencyFall.Snapshot fallSnapshot;
         public long trace(){return metadata.getLong("trace");}
@@ -74,8 +84,7 @@ public final class PortalHooks {
     }
     private PortalHooks() {}
     public static <T> T scoped(Scope scope,Supplier<T> action) {
-        Scope old=ACTIVE.get();ACTIVE.set(scope);
-        try{return action.get();}finally{if(old==null)ACTIVE.remove();else ACTIVE.set(old);}
+        try (var ignored = enter(scope)) { return action.get(); }
     }
     public static cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.Scope enter(Scope scope) {
         Scope previous = ACTIVE.get();
@@ -84,28 +93,30 @@ public final class PortalHooks {
     }
     public static Scope active() { return ACTIVE.get(); }
     public static CompoundTag data(PortalEntity portal) {return EntityIdentity.data(portal).getCompound(META);}
-    public static Scope opening(ServerPlayer player,ItemStack stack,PortalGunData.Target target) {
+    public static Scope opening(Requested request,PortalGunData.Target target) {
+        var player=request.player;
+        var stack=request.stack;
         CompoundTag meta=new CompoundTag();
-        boolean emergency=EmergencyService.isActive(stack);
-        // Emergency wins before any selected ping or saved-waypoint lookup, including high-fall shots.
-        PingService.Mark ping=emergency?null:SelectionService.pointPing(stack);
-        boolean skipY=emergency || ping!=null || SelectionService.isEntityShot(stack)
+        // Only the actual winning offer can supply a pin, hit face or bound entity. No hand lookup
+        // here: another provider may have won with exactly the same coordinates.
+        boolean emergency=EmergencyService.selected(request,target);
+        var selected=emergency?null:SelectionService.selected(request,target);
+        boolean entity=selected!=null && selected.isEntity();
+        PingService.Mark ping=selected==null?null:selected.pointPing();
+        boolean skipY=emergency || ping!=null || entity
             || !AddonConfig.settings().ySearchEnabled() || !EntityResolver.supportedGun(stack) || isSavedTarget(player,target);
         meta.putLong("trace",Diagnostics.nextTrace());
         meta.putBoolean("skipY",skipY);
-        if(!skipY&&Diagnostics.isDetailed()) {
-            meta.putInt("startTick",player.server.getTickCount());
-            meta.putLong("startNanos",System.nanoTime());
-        }
+        if (!skipY && Diagnostics.isDetailed()) meta.putLong("startNanos", System.nanoTime());
         meta.putBoolean("emergency",emergency);
-        if(!emergency&&SelectionService.isPingShot(stack))
+        if(selected!=null && selected.isPing())
             meta.putBoolean(cn.zzydd.ricktechnology.addon.advancement.PortalAdvancements.PING,true);
         // Linked: PortalWeaponService binds identity at creation, never from a later mode switch.
         meta.putBoolean(PortalWeaponService.TRAP,!emergency&&PortalWeaponService.mode(stack));
         // Linked: UniverseBorders persists a personal pass only after this coordinate/Ping route
         // actually traverses a yellow portal to the outside of an owned universe's border.
         meta.putBoolean(cn.zzydd.ricktechnology.addon.parallel.UniverseBorders.ROUTE,
-            !emergency && !SelectionService.isEntityShot(stack)
+            !emergency && !entity
             && cn.zzydd.ricktechnology.addon.parallel.UniverseBorders.yellow(stack));
         // Linked to EmergencyHeat: only this exact supported gun heats after its owner traverses.
         meta.putBoolean("heatSupported",emergency && EntityResolver.supportedGun(stack));
@@ -113,8 +124,9 @@ public final class PortalHooks {
         if(ping!=null) {meta.put("ping",PingPlacement.encode(ping.seed()));meta.putLong("pingTrace",ping.trace());}
         if(emergency) captureEmergency(meta,player);
         Scope scope=new Scope(player,stack,meta);
-        if(!emergency && !meta.getBoolean(PortalWeaponService.TRAP))scope.boundEntity=SelectionService.boundEntity(stack,target);
-        if(emergency)scope.fallSnapshot=EmergencyService.fallSnapshot(stack);
+        if(ping!=null)scope.pointShot=selected;
+        if(entity && !meta.getBoolean(PortalWeaponService.TRAP))scope.boundEntity=selected.boundEntity();
+        if(emergency)scope.fallSnapshot=EmergencyService.fallSnapshot(request,target);
         return scope;
     }
     private static boolean isSavedTarget(ServerPlayer player,PortalGunData.Target target) {
@@ -132,17 +144,22 @@ public final class PortalHooks {
         for(UUID id:ServerRuntime.get(player.server).emergencyAllowed(player))ids.add(NbtUtils.createUUID(id));
         meta.put("allowed",ids);
     }
-    public static void configured(PortalEntity portal) {
+    /** The entrance can exist alone. Attach its own snapshot before tracking, never charge here. */
+    @SubscribeEvent public static void configured(PortalEndpoint.Configured event) {
+        PortalEntity portal=event.portal;
+        ((PortalAccess)(Object)portal).rtaddon$resetPolicy();
         Scope scope=ACTIVE.get();
-        if(scope==null || portal.level().isClientSide || !portal.ownerId().equals(scope.player.getUUID()))return;
+        // A nested personal passage can have the same player and a different pair.
+        if(scope==null || !portal.pairId().equals(scope.pair) || !portal.ownerId().equals(scope.player.getUUID()))return;
         // A module may have been removed while native asynchronous preparation was pending.
         if(scope.metadata.hasUUID(UpgradePortals.GUN))
             scope.metadata.putBoolean(UpgradePortals.SAFE,ModuleStore.antiCrush(scope.gun));
         // EmergencyPassage writes only the real endpoints later. Every new opening starts
         // from a fresh scope, so another pair opened by the same gun gets a new first use.
         if(scope.advancementSource==null)scope.advancementSource=portal;
-        scope.pair=portal.pairId();EntityIdentity.data(portal).put(META,scope.metadata.copy());
-        UpgradePortals.register(portal);
+        EntityIdentity.data(portal).put(META,scope.metadata.copy());
+        // UpgradeEvents.joined indexes admitted endpoints, including restored ones. A ticket
+        // refusal here can otherwise leave an unspawned exit in the live gun index.
         PortalWeaponService.configured(scope,portal);
         if(scope.metadata.getBoolean("emergency")) {
             if(scope.emergencySource==null)scope.emergencySource=portal;
@@ -154,14 +171,9 @@ public final class PortalHooks {
                 "decision",ticks==0?"keep_native":"entity_scoped","traversalChecks","native");
         }
     }
-    public static void charged(ServerPlayer player,ItemStack stack,int energyBefore,int fluidBefore) {
-        charged(player,stack,energyBefore,fluidBefore,0,false);
-    }
-    public static void charged(ServerPlayer player,ItemStack stack,int energyBefore,int fluidBefore,int overloadBefore,boolean refundOverload) {
-        Scope scope=ACTIVE.get();
-        int spentOverload=Math.max(0,overloadBefore-cn.zzydd.ricktechnology.addon.upgrade.ModuleOverload.active(stack));
-        chargedReceipt(player, stack, Math.max(0,energyBefore-PortalGunData.energy(stack)),
-                Math.max(0,fluidBefore-PortalGunData.fluid(stack)), spentOverload, refundOverload);
+    /** UpgradeEvents still owns world leave and NBT re-entry. A real removal needs the live partner. */
+    @SubscribeEvent public static void removing(PortalEndpoint.Removing event) {
+        PortalWeaponService.removed(event.portal);
     }
     public static void chargedReceipt(ServerPlayer player, ItemStack stack, int energy, int fluid,
                                       int spentOverload, boolean refundOverload) {
@@ -187,6 +199,14 @@ public final class PortalHooks {
                 "gun",gun,"energy",energy,"baseFluid",fluid,"extraUses",scope.fuelCost-1,"totalFluidCost",scope.fuelCost,"refundEligible",false);return;
         }
         if(energy==0&&fluid==0&&overload==0)return;
+        if (scope.openingUses > 1) {
+            // 超载先付固定开拓费，最后一次才是普通票。固定部分连同对应 FE 永不进退款或骰池。
+            int fixed = scope.openingUses - 1;
+            int ticketReserve = Math.max(0, spentOverload - fixed);
+            fluid -= fixed - Math.min(fixed, spentOverload);
+            overload = refundOverload ? ticketReserve : 0;
+            energy /= scope.openingUses;
+        }
         PortalLedger.get(player.server).charged(scope.pair,player.getUUID(),gun,energy,fluid,overload,ModuleStore.dice(stack));
         Diagnostics.info("PORTAL_CHARGED","trace",scope.trace(),"pair",scope.pair,"owner",player.getUUID(),"gun",gun,"energy",energy,"fluid",fluid,"overload",overload);
     }
@@ -248,7 +268,7 @@ public final class PortalHooks {
             if(!result.usable()) {
                 if(result.rejection()!=null)Diagnostics.info("PING_PLACEMENT_REJECTED","trace",scope.trace(),
                     "pingTrace",scope.metadata.getLong("pingTrace"),"owner",scope.player.getUUID(),"detail",result.rejection());
-                SelectionService.pingCreationBlocked(scope.gun,result.reason());return new Destination(target,original,false);
+                SelectionService.pingCreationBlocked(scope.pointShot,result.reason());return new Destination(target,original,false);
             }
             var placement=result.placement();
             var corrected=PingPlacement.target(placement.center(),target.dimension(),placement.normal().getAxis()==Direction.Axis.Y);
@@ -256,7 +276,7 @@ public final class PortalHooks {
             return new Destination(corrected,result.placement(),true);
         } catch(RuntimeException error) {
             Diagnostics.error("PING_PLACEMENT_ERROR",error,"trace",scope.trace());
-            SelectionService.pingCreationBlocked(scope.gun,"failed");return new Destination(target,original,false);
+            SelectionService.pingCreationBlocked(scope.pointShot,"failed");return new Destination(target,original,false);
         } finally {
             if(started!=0)ServerRuntime.get(level.getServer()).performance.end(PerformanceTracker.Task.PING_TARGET,started);
         }

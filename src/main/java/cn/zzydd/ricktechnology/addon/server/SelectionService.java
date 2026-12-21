@@ -1,36 +1,31 @@
-/** 【主附属】由 ModNetworkingMixin 接入一次性实体/Ping目标与异步校验，实际发射仍调用原生一次。
+/** 【主附属】由 NativePortalEvents 在本体 Intent 消费一次性目标，异步校验只看本次真实胜出的来源。
  * 联动维护索引：以下路径相对 src/main/java/cn/zzydd/ricktechnology/addon/。
  * 本类直接引用：
- * {@code network/AddonNetwork.java}、{@code core/Availability.java}、{@code server/Binding.java}
+ * {@code network/AddonNetwork.java}、{@code server/FailureFeedback.java}、{@code server/Binding.java}
  * {@code Diagnostics.java}、{@code server/EmergencyService.java}、{@code server/EntityResolver.java}
  * {@code logging/PerformanceTracker.java}、{@code portal/PingPlacement.java}、{@code server/PingService.java}
  * {@code core/SelectionBook.java}、{@code server/ServerRuntime.java}、{@code upgrade/UpgradePower.java}
  * 反向引用（改接口/语义时同步核对）：
- * {@code mixin/ModNetworkingMixin.java}、{@code portal/PortalHooks.java}
+ * {@code portal/PortalHooks.java}
  * {@code portal/NativePortalEvents.java}、{@code server/ServerRuntime.java}
  * 此索引记录静态类型引用；事件、Mixin、资源和反射入口仍以对应注册点为准。
  */
 package cn.zzydd.ricktechnology.addon.server;
 
 import cn.zzydd.mcmod.rick_technology.waypoint.PlayerPortalTarget;
+import cn.zzydd.mcmod.rick_technology.api.PortalFire;
+import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.Requested;
 import cn.zzydd.mcmod.rick_technology.api.RickTechnologyApi;
 import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunTier;
-import cn.zzydd.mcmod.rick_technology.network.FirePortalPayload;
-import cn.zzydd.mcmod.rick_technology.portal.PortalPairService;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
 import cn.zzydd.ricktechnology.addon.logging.PerformanceTracker;
-import cn.zzydd.ricktechnology.addon.core.Availability;
 import cn.zzydd.ricktechnology.addon.core.SelectionBook;
 import cn.zzydd.ricktechnology.addon.network.AddonNetwork;
 import cn.zzydd.ricktechnology.addon.portal.PingPlacement;
 import cn.zzydd.ricktechnology.addon.upgrade.UpgradePower;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -39,8 +34,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import java.util.*;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * Owns intent and target resolution, never energy/cooldowns/portal creation.
@@ -50,18 +43,14 @@ import java.util.function.Function;
 public final class SelectionService {
     private static final TicketType<Long> LOOKUP_TICKET = TicketType.create(
         "rick_technology_addon_lookup",Comparator.<Long>naturalOrder(),80);
-    private static final ThreadLocal<Shot> ACTIVE = new ThreadLocal<>();
-    // Callback-only feedback scope: never grants target overrides to a native async callback.
-    private static final ThreadLocal<Shot> CALLBACK = new ThreadLocal<>();
-    private static final Map<ItemStack,Shot> ASYNC = new IdentityHashMap<>();
     private final ServerRuntime runtime;
     private final SelectionBook<Pending> book=new SelectionBook<>();
     private final Map<SelectionBook.Key,Lookup> lookups=new HashMap<>();
     private final Map<SelectionBook.Key,Lease> leases=new HashMap<>();
     private final Map<SelectionBook.Key,Long> lastSelect=new HashMap<>();
 
-    private record Pending(UUID bindingId, UUID entityId, ItemStack gun, PortalGunData.Target baseline,
-                           boolean hadTarget, int sourceDistance, long expires, long trace,PingService.Mark ping) {}
+    record Pending(UUID bindingId, UUID entityId, ItemStack gun, PortalGunData.Target baseline,
+                           boolean hadTarget, int sourceDistance, long expires, long trace, long sequence, PingService.Mark ping) {}
     private record Lookup(SelectionBook.Token token, Pending pending, ServerLevel level,
                           ChunkPos chunk, long deadline) {}
     private record Lease(SelectionBook.Token token, Pending pending, ServerLevel level, ChunkPos chunk) {}
@@ -72,12 +61,26 @@ public final class SelectionService {
         final ServerPlayer player;
         final PortalGunData.Target liveTarget;
         UUID boundEntity;
-        String openResult;
-        String addonBlockReason;
-        boolean failureNotified;
+        private String addonBlockReason;
+        private boolean failureNotified;
         Shot(SelectionService service, SelectionBook.Token token, Pending pending,
              ServerPlayer player, PortalGunData.Target target) {
             this.service=service;this.token=token;this.pending=pending;this.player=player;this.liveTarget=target;
+        }
+        void offer(PortalFire.Intent event) {
+            if (player==event.player && pending.gun()==event.stack && service.book.isCurrent(token))
+                event.offer(PortalFire.Kind.EXPLICIT,pending.sequence(),liveTarget,this);
+        }
+        public boolean isEntity() { return pending.entityId()!=null; }
+        public boolean isPing() { return pending.ping()!=null; }
+        public boolean hasPingFailure() { return addonBlockReason!=null; }
+        public PingService.Mark pointPing() { return isEntity()?null:pending.ping(); }
+        public UUID boundEntity() { return boundEntity; }
+        public boolean matches(ServerPlayer owner,ItemStack gun,PortalGunData.Target target) {
+            return player==owner && pending.gun()==gun && liveTarget.equals(target);
+        }
+        private boolean current() {
+            return service.book.isCurrent(token) && player.server.getPlayerList().getPlayer(player.getUUID())==player;
         }
     }
     public SelectionService(ServerRuntime runtime) { this.runtime=runtime; }
@@ -94,7 +97,10 @@ public final class SelectionService {
     }
     private void selectOnce(ServerPlayer player, AddonNetwork.Select request) {
         SelectionBook.Key key=key(player,request.hand());
-        newIntent(player,"entity_selection"); // Even a rejected new choice supersedes the previous choice.
+        long sequence=beginChoice(player,"entity_selection");
+        if(sequence==0) {
+            reply(player,request.hand(),request.requestId(),"CANCELED","NEW_INTENT");return;
+        }
         if (runtime.tick-lastSelect.getOrDefault(key,-100L)<2) {
             reply(player,request.hand(),request.requestId(),"REJECTED","RATE_LIMIT"); return;
         }
@@ -111,7 +117,7 @@ public final class SelectionService {
         }
         PortalGunData.Target baseline=PlayerPortalTarget.target(player,gun,player.level().dimension().location());
         Pending pending=new Pending(request.bindingId(),entityId,gun,baseline,PlayerPortalTarget.hasTarget(player),
-            PlayerPortalTarget.distance(player),runtime.tick+1200,Diagnostics.nextTrace(),null);
+            PlayerPortalTarget.distance(player),runtime.tick+1200,Diagnostics.nextTrace(),sequence,null);
         SelectionBook.Token token=book.begin(key,request.requestId(),pending);
         Diagnostics.info("SELECT_RECEIVED","trace",pending.trace(),"owner",player.getUUID(),
             "request",request.requestId(),"binding",request.bindingId(),"hand",request.hand(),"generation",token.generation());
@@ -171,9 +177,6 @@ public final class SelectionService {
                 releaseLookup(lookup.token().key());fail(player,lookup.token(),lookup.pending(),"UNRESOLVED_AFTER_LOAD");
             }
         }
-        // The base mod can abandon callbacks at shutdown/logout. Do not retain abandoned stacks.
-        ASYNC.entrySet().removeIf(entry -> entry.getValue().service==this
-            && runtime.server.getPlayerList().getPlayer(entry.getValue().player.getUUID())!=entry.getValue().player);
     }
     private Entity resolveCurrent(ServerPlayer player, Pending pending) {
         if(pending.entityId()==null)return null;
@@ -199,25 +202,25 @@ public final class SelectionService {
         return ServerConfig.allowsPortalDimensions(gun.tier(),player.level().dimension(),dimension);
     }
 
-    public void fire(FirePortalPayload payload, ServerPlayer player, Runnable original) {
-        Shot outer=ACTIVE.get();ACTIVE.remove();
-        try { fireOnce(payload,player,original); }
-        finally { if (outer==null) ACTIVE.remove();else ACTIVE.set(outer); }
-    }
-    private void fireOnce(FirePortalPayload payload, ServerPlayer player, Runnable original) {
-        ItemStack held=player.getItemInHand(payload.hand());
-        // An emergency scope supplies the newest target; stale list/ping state can never intercept it.
-        if (EmergencyService.isActive(held)) { original.run();return; }
-        SelectionBook.Key key=key(player,payload.hand().ordinal());
-        armLatestPing(player,key,held);
-        SelectionBook.Slot<Pending> slot=book.take(key);
-        if (slot==null) { original.run();return; }
+    /** Called on a real server input. Emergency offers skip consumption until accepted. */
+    public void offer(PortalFire.Intent event) {
+        var player=event.player;
+        SelectionBook.Key key=key(player,event.hand.ordinal());
+        armLatestPing(player,key,event.stack);
+        var slot=book.take(key);
+        if (slot==null) return;
         releaseResources(key);
-        Pending pending=slot.value();
+        var pending=slot.value();
         Diagnostics.info("FIRE_CONSUMED","trace",pending.trace(),"owner",player.getUUID(),"binding",pending.bindingId());
-        if (useNewerPanel(player,slot)) { original.run();return; }
+        if (useNewerPanel(player,slot)) return;
+        if (!event.accepts(PortalFire.Kind.EXPLICIT,pending.sequence())) {
+            if (pending.ping()==null) reply(player,key.hand(),slot.token().requestId(),"CANCELED","NEW_INTENT");
+            return;
+        }
         Shot shot=resolveShot(player,slot);
-        if (shot!=null) fireSelected(shot,original);
+        if (shot==null) { event.reject();return; }
+        if (!shot.isPing()) reply(player,key.hand(),slot.token().requestId(),"CONSUMED","ORIGINAL_FIRE");
+        shot.offer(event);
     }
 
     private void armLatestPing(ServerPlayer player,SelectionBook.Key key,ItemStack held) {
@@ -226,7 +229,7 @@ public final class SelectionService {
         if (ping==null) return;
         PortalGunData.Target baseline=PlayerPortalTarget.target(player,held,player.level().dimension().location());
         Pending pending=new Pending(null,ping.entity(),held,baseline,PlayerPortalTarget.hasTarget(player),
-            PlayerPortalTarget.distance(player),runtime.tick+1,ping.trace(),ping);
+            PlayerPortalTarget.distance(player),runtime.tick+1,ping.trace(),ping.sequence(),ping);
         var token=book.begin(key,0,pending);
         book.arm(token);
     }
@@ -235,7 +238,7 @@ public final class SelectionService {
         Pending pending=slot.value();
         if (sameGunAndPanel(player,slot.token(),pending)) return false;
         SelectionBook.Key key=slot.token().key();
-        book.override(key);
+        if (!book.cancel(slot.token())) return true;
         if (pending.ping()==null)
             reply(player,key.hand(),slot.token().requestId(),"CANCELED","PANEL_OR_GUN_CHANGED");
         Diagnostics.info("FIRE_NATIVE","trace",pending.trace(),"reason","newer_gun_or_panel");
@@ -245,7 +248,7 @@ public final class SelectionService {
     private Shot resolveShot(ServerPlayer player,SelectionBook.Slot<Pending> slot) {
         Pending pending=slot.value();
         if (!slot.armed() || runtime.tick>pending.expires()) {
-            fail(player,slot.token(),pending,slot.armed()?"SELECTION_EXPIRED":"STILL_RESOLVING");return null;
+            return rejectShot(player,slot,slot.armed()?"SELECTION_EXPIRED":"STILL_RESOLVING");
         }
         Entity target=resolveCurrent(player,pending);
         PortalGunData.Target destination;
@@ -254,7 +257,7 @@ public final class SelectionService {
                 pending.ping().dimension(),pending.baseline().horizontal());
         } else {
             if(target==player||!EntityResolver.live(target)||!allowed(player,pending.gun(),target)) {
-                fail(player,slot.token(),pending,target==player?"SELF":target==null?"TARGET_UNLOADED_AT_FIRE":"TARGET_INVALID_AT_FIRE");return null;
+                return rejectShot(player,slot,target==player?"SELF":target==null?"TARGET_UNLOADED_AT_FIRE":"TARGET_INVALID_AT_FIRE");
             }
             var pos=target.blockPosition();
             destination=new PortalGunData.Target(pos.getX(),pos.getY(),pos.getZ(),
@@ -271,147 +274,49 @@ public final class SelectionService {
         return shot;
     }
 
-    private static void fireSelected(Shot shot,Runnable original) {
-        Pending pending=shot.pending;
-        Shot previous=ACTIVE.get();
-        ACTIVE.set(shot);
-        try {
-            if (pending.ping()==null)
-                reply(shot.player,shot.token.key().hand(),shot.token.requestId(),"CONSUMED","ORIGINAL_FIRE");
-            original.run();
-        }
-        catch (RuntimeException | Error error) {
-            ASYNC.remove(pending.gun(),shot);
-            Diagnostics.error("BASE_FIRE_EXCEPTION",error,"trace",pending.trace());throw error;
-        } finally {
-            if (previous==null) ACTIVE.remove();else ACTIVE.set(previous);
-            finishShot(shot);
-        }
-    }
-
-    private static void finishShot(Shot shot) {
-        if (shot.openResult==null) {
-            ItemStack gun=shot.pending.gun();
-            Diagnostics.info("BASE_RETURNED_WITHOUT_OPEN","trace",shot.pending.trace(),
-                "energy",PortalGunData.energy(gun),"fluid",PortalGunData.fluid(gun),
-                "cooldown",shot.player.getCooldowns().isOnCooldown(gun.getItem()),
-                "preparing",PortalPairService.isPreparing(shot.player));
-            nativePingFailure(shot,"native_early_return");
-        }
-        flushPingFailure(shot);
-        Diagnostics.debug("FIRE_SCOPE_CLOSED","trace",shot.pending.trace(),"gunTargetWritten",false);
+    /** A rejected input has its own specific notice. Selection in the UI alone stays silent. */
+    private Shot rejectShot(ServerPlayer player,SelectionBook.Slot<Pending> slot,String reason) {
+        if (fail(player,slot.token(),slot.value(),reason))
+            FailureFeedback.sound(player,slot.value().gun(),reason);
+        return null;
     }
 
     public long revision(ServerPlayer player,InteractionHand hand) { return book.revision(key(player,hand.ordinal())); }
-    /** Only the exact selected incarnation and the winning destination can arm a return-end guard. */
-    public static UUID boundEntity(ItemStack stack,PortalGunData.Target winner) {
-        Shot shot=ACTIVE.get();
-        return shot!=null && shot.pending.gun()==stack && shot.liveTarget.equals(winner)?shot.boundEntity:null;
+
+    /** Only this exact offer may contribute geometry, initial overlap or ping provenance to PortalHooks. */
+    public static Shot selected(Requested request,PortalGunData.Target target) {
+        return request.source instanceof Shot shot && shot.matches(request.player,request.stack,target)
+            && shot.liveTarget.equals(request.selected) ? shot : null;
     }
-    public static boolean isEntityShot(ItemStack gun) { Shot shot=ACTIVE.get();return shot!=null&&shot.pending.gun()==gun&&shot.pending.entityId()!=null; }
-    /** PortalHooks uses the consumed point or entity ping, never an unconsumed mark or binding. */
-    public static boolean isPingShot(ItemStack gun) {
-        Shot shot=ACTIVE.get();return shot!=null&&shot.pending.gun()==gun&&shot.pending.ping()!=null;
+
+    /** Linked to PortalHooks.pointDestination. Keep the first cause on the winning request only. */
+    public static void pingCreationBlocked(Shot shot,String reason) {
+        if (shot!=null && shot.pointPing()!=null && shot.addonBlockReason==null)
+            shot.addonBlockReason=reason;
     }
-    public static PingService.Mark pointPing(ItemStack gun) {
-        Shot shot=ACTIVE.get();return shot!=null&&shot.pending.gun()==gun&&shot.pending.entityId()==null?shot.pending.ping():null;
-    }
-    /** Call only when an addon check actually vetoes creation, never for a native FAILED result. */
-    public static void pingCreationBlocked(ItemStack gun,String reason) {
-        Shot shot=ACTIVE.get();if(shot==null||shot.pending.gun()!=gun)shot=ASYNC.get(gun);
-        if(shot==null||shot.pending.ping()==null||shot.failureNotified)return;
-        if(shot.addonBlockReason==null)shot.addonBlockReason=reason;
-    }
-    private static void nativePingFailure(Shot shot,String stage) {
-        if(shot.pending.ping()!=null&&shot.addonBlockReason==null&&!shot.failureNotified)
-            Diagnostics.info("PING_NATIVE_FEEDBACK","trace",shot.pending.trace(),"stage",stage,
-                "failureSource","native_or_other_mod","addonVeto",false,"nativeMessageKept",true);
-    }
-    private static void flushPingFailure(Shot shot) {
-        if(shot.addonBlockReason==null||shot.failureNotified)return;
-        String reason=shot.addonBlockReason;shot.addonBlockReason=null;
-        if(!shot.service.book.isCurrent(shot.token)) {
-            Diagnostics.info("PING_RESULT_SUPERSEDED","trace",shot.pending.trace());return;
-        }
-        ServerPlayer p=shot.player;ItemStack gun=shot.pending.gun();
-        if(p.server.getPlayerList().getPlayer(p.getUUID())!=p)return;
-        // Keep native resource messages authoritative, including resource loss during async preparation.
-        if(!UpgradePower.canPayForShot(gun)) {
-            Diagnostics.info("PING_FEEDBACK_DEFERRED","trace",shot.pending.trace(),"reason","resources_no_longer_sufficient");
-            return;
-        }
-        shot.failureNotified=true;PingService.failed(p,shot.pending.trace(),reason);
-    }
-    /** Suppress only the base's generic creation-failure line for our own still-current veto.
-     * Resource/interference messages and unrelated native failures always pass through unchanged.
-     */
-    public static boolean suppressNativeFailure(ServerPlayer player,Component message,boolean actionbar) {
-        if (!actionbar || !(message.getContents() instanceof TranslatableContents text)
-                || !text.getKey().equals("message.rick_technology.portal_failed")) return false;
-        Shot shot=CALLBACK.get();
-        if (shot==null) shot=ACTIVE.get();
-        if (shot==null || shot.player!=player || shot.addonBlockReason==null || shot.failureNotified) return false;
-        if (!shot.service.book.isCurrent(shot.token)
-                || player.server.getPlayerList().getPlayer(player.getUUID())!=player) return false;
-        if (!UpgradePower.canPayForShot(shot.pending.gun())) return false;
-        Diagnostics.info("PING_NATIVE_FAILURE_SUPPRESSED","trace",shot.pending.trace(),
-            "reason",shot.addonBlockReason,"replacement","addon_actionbar");
+
+    /** Called by NativePortalEvents only for a terminal generic failure. Specific native reasons win. */
+    public static boolean suppressNativeFailure(Object source) {
+        if (!(source instanceof Shot shot)) return false;
+        if (shot.failureNotified || !shot.current()) return true;
+        if (shot.addonBlockReason==null || !UpgradePower.canPayForShot(shot.pending.gun())) return false;
+        shot.failureNotified=true;
+        PingService.failed(shot.player,shot.pending.trace(),shot.addonBlockReason);
         return true;
     }
-    public static boolean hasTarget(ItemStack gun, boolean original) {
-        Shot shot=ACTIVE.get();return original || shot!=null && shot.pending.gun()==gun;
-    }
-    public static long selectionSequence(ItemStack gun) {
-        Shot shot = ACTIVE.get();
-        return shot != null && shot.pending.gun()==gun ? shot.pending.trace() : 0;
-    }
-    public static PortalGunData.Target target(ItemStack gun, PortalGunData.Target original) {
-        Shot shot=ACTIVE.get();return shot!=null&&shot.pending.gun()==gun?shot.liveTarget:original;
-    }
-    public static PortalPairService.OpenResult open(ItemStack stack, Consumer<Boolean> callback,
-            Function<Consumer<Boolean>,PortalPairService.OpenResult> original) {
-        Shot shot=ACTIVE.get();
-        if (shot==null || shot.pending.gun()!=stack) return original.apply(callback);
-        ASYNC.put(stack,shot);
-        try {
-            PortalPairService.OpenResult result=original.apply(success -> completeOpen(shot,callback,success));
-            shot.openResult=result.name();
-            Diagnostics.info("PORTAL_RESULT","trace",shot.pending.trace(),"result",result);
-            if(result==PortalPairService.OpenResult.FAILED)nativePingFailure(shot,"open_failed");
-            if (result!=PortalPairService.OpenResult.PREPARING) ASYNC.remove(stack,shot);
-            return result;
-        } catch (RuntimeException | Error e) { ASYNC.remove(stack,shot);throw e; }
-    }
 
-    private static void completeOpen(Shot shot,Consumer<Boolean> callback,boolean success) {
-        Shot previous=CALLBACK.get();
-        CALLBACK.set(shot);
-        try {
-            Diagnostics.info(success?"PORTAL_OPENED_ASYNC":"PORTAL_FAILED_ASYNC",
-                "trace",shot.pending.trace(),"binding",shot.pending.bindingId());
-            if (!success) nativePingFailure(shot,"async_failed");
-            callback.accept(success);
-        } finally {
-            if (previous==null) CALLBACK.remove();else CALLBACK.set(previous);
-            try {
-                // A synchronous callback is flushed by the outer fire scope, after native fire ends.
-                if (ACTIVE.get()!=shot) flushPingFailure(shot);
-            } finally { ASYNC.remove(shot.pending.gun(),shot); }
+    /** Native ownsExactStack already permits changing hotbar slots. Never undo an earlier veto or
+     * bind an unrelated request to a different selection on the same gun, even at the same address. */
+    public static PortalGunData.Target asyncValidationTarget(Requested request,PortalGunData.Target current) {
+        if (current==null || !(request.source instanceof Shot)) return current;
+        Shot shot=selected(request,request.selected);
+        if (shot==null || !shot.current() || !shot.pending.baseline().equals(current)
+                || !shot.service.samePanel(shot.player,shot.token,shot.pending)) {
+            if (shot!=null) Diagnostics.info("ASYNC_INTENT_SUPERSEDED","trace",shot.pending.trace());
+            return null;
         }
-    }
-
-    /** Called only at the base async continuation's target.equals(readTarget(...)) expression. */
-    public static PortalGunData.Target asyncValidationTarget(ItemStack gun, PortalGunData.Target original) {
-        Shot shot=ASYNC.get(gun);
-        if (shot==null) return original;
-        // NativePortalEvents calls this only after native ownsExactStack passed. Switching the
-        // hotbar is allowed by the base; a new intent, changed panel or dropped/replaced gun is not.
-        boolean unchanged=shot.service.samePanel(shot.player,shot.token,shot.pending)
-            && shot.service.runtime.server.getPlayerList().getPlayer(shot.player.getUUID())==shot.player;
-        if (unchanged) Diagnostics.debug("ASYNC_INTENT_CHECK","trace",shot.pending.trace(),"unchanged",true);
-        else Diagnostics.info("ASYNC_INTENT_SUPERSEDED","trace",shot.pending.trace());
-        // null makes Target.equals(...) false even when a NEW confirmation chose identical coordinates.
-        return unchanged?shot.liveTarget:null;
+        Diagnostics.debug("ASYNC_INTENT_CHECK","trace",shot.pending.trace(),"unchanged",true);
+        return shot.liveTarget;
     }
     private boolean sameGunAndPanel(ServerPlayer player, SelectionBook.Token token, Pending pending) {
         ItemStack current=player.getItemInHand(InteractionHand.values()[token.key().hand()]);
@@ -424,23 +329,27 @@ public final class SelectionService {
             && PlayerPortalTarget.distance(player)==pending.sourceDistance();
     }
 
-    /** Injection occurs only after the base setTarget validation has succeeded. */
+    /** NativePortalEvents.committed also receives same-address manual confirmations. */
     public void panelCommitted(ServerPlayer player, InteractionHand hand) {
-        newIntent(player,"panel_confirmed");
+        // PlayerPortalTarget.commit already canceled the native request and stamped this confirmation.
+        clearChoices(player,"panel_confirmed");
         Diagnostics.info("PANEL_COMMITTED","owner",player.getUUID(),"hand",hand);
     }
-    /** Player-wide coordinate intent. Both hands and already-fired async targets become stale. */
-    public void newIntent(ServerPlayer player,String reason) {
-        cn.zzydd.ricktechnology.addon.parallel.UniverseTravel.newIntent(player);
-        PortalPairService.cancelRequest(player);
+    /** A nested choice made during cancellation outranks this caller, even at the same address. */
+    long beginChoice(ServerPlayer player,String reason) {
         clearChoices(player,reason);
+        return PortalFire.supersede(player) ? PortalFire.nextSequence() : 0;
+    }
+    public void newIntent(ServerPlayer player,String reason) {
+        clearChoices(player,reason);
+        PortalFire.supersede(player);
     }
     void emergencyAccepted(ServerPlayer player) {
         // The base has already cancelled its old request. This only invalidates addon-owned choices.
-        cn.zzydd.ricktechnology.addon.parallel.UniverseTravel.newIntent(player);
         clearChoices(player,"emergency");
     }
     private void clearChoices(ServerPlayer player,String reason) {
+        cn.zzydd.ricktechnology.addon.parallel.UniverseTravel.newIntent(player);
         runtime.pings.clear(player.getUUID(),reason);
         for(int hand=0;hand<2;hand++) {
             var key=key(player,hand);var previous=book.override(key);releaseResources(key);
@@ -471,12 +380,11 @@ public final class SelectionService {
         for (var key:List.copyOf(lookups.keySet())) if (key.player().equals(player)) releaseLookup(key);
         for (var key:List.copyOf(leases.keySet())) if (key.player().equals(player)) releaseLease(key);
         lastSelect.keySet().removeIf(key->key.player().equals(player));
-        ASYNC.entrySet().removeIf(entry->entry.getValue().service==this && entry.getValue().player.getUUID().equals(player));
     }
     public void clear() {
         for (var key:List.copyOf(lookups.keySet())) releaseLookup(key);
         for (var key:List.copyOf(leases.keySet())) releaseLease(key);
-        book.clear();lastSelect.clear();ASYNC.entrySet().removeIf(entry->entry.getValue().service==this);
+        book.clear();lastSelect.clear();
     }
     private void releaseLookup(SelectionBook.Key key) {
         Lookup lookup=lookups.remove(key);
@@ -498,12 +406,14 @@ public final class SelectionService {
         }
     }
     private void releaseResources(SelectionBook.Key key) { releaseLookup(key);releaseLease(key); }
-    private void fail(ServerPlayer player, SelectionBook.Token token, Pending pending, String reason) {
-        book.cancel(token);releaseResources(token.key());
+    private boolean fail(ServerPlayer player, SelectionBook.Token token, Pending pending, String reason) {
+        if (!book.cancel(token)) return false;
+        releaseResources(token.key());
         if(pending.ping()!=null)PingService.failed(player,pending.trace(),reason.equals("SELF")?"self":
             reason.equals("TARGET_UNLOADED_AT_FIRE")?"target_missing":"failed");
         else {reply(player,token.key().hand(),token.requestId(),"REJECTED",reason);ServerRuntime.message(player,"target_failed");}
         Diagnostics.info("SELECT_REJECTED","trace",pending.trace(),"reason",reason,"binding",pending.bindingId());
+        return true;
     }
     private void reject(ServerPlayer player, AddonNetwork.Select request, String reason) {
         reply(player,request.hand(),request.requestId(),"REJECTED",reason);ServerRuntime.message(player,"target_failed");

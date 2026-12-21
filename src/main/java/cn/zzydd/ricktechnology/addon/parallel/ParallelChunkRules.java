@@ -91,7 +91,7 @@ public final class ParallelChunkRules {
         var positions=new ArrayList<>(chunk.getBlockEntitiesPos());positions.sort(Comparator.naturalOrder());
         var entities=new ArrayList<BlockEntity>(positions.size());
         for(var pos:positions)entities.add(chunk.getBlockEntity(pos));
-        var plan=MirrorInventories.plan(level,entities,mirrored,options,base,salt);
+        var plan=MirrorInventories.plan(level,entities,mirrored,options,base,salt,entry);
         var inventory=plan.changes();
         var preparedInventories=new ArrayList<BlockEntity>(inventory.size());
         for(var change:inventory) {
@@ -160,6 +160,7 @@ public final class ParallelChunkRules {
         chunk.setUnsaved(true);
         Diagnostics.info("PARALLEL_CHUNK_INITIALIZED","universe",entry.address(),"chunk",chunk.getPos(),"base",base,
             "containers",inventory.size(),"preservedModData",plan.preserved(),"oreRemoved",removed.size(),"ruined",ruined,
+            "mirrorStockRoots",plan.limitedRoots(),"equipmentRemoved",plan.equipmentRemoved(),"excessRemoved",plan.excessRemoved(),
             "theme",entry.theme(),"themeBlocks",terrain.blocks().size(),"warSite",terrain.sites(),"supplies",terrain.supplies().size(),
             "spawners",terrain.fixtures().size(),"origin",entry.kind(),"oreRetention",OrePolicy.retention(entry.kind(),options));
         return new Result(false,base,inventory.size(),removed.size(),ruined);

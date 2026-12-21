@@ -14,13 +14,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.Fluids;
 
-/** One unpublished chunk, no world-sized volume or per-BlockPos change map.
- * step(units) performs at most units work slices: 16 planning/height columns or one 4096-cell
- * section. Schedule/POI cleanup is one native chunk-local metadata slice (cost exposed in stats).
- * Native mod BE callbacks and lighting cannot be preempted; these are operation budgets, NOT a
- * promise of a fixed millisecond/TPS cost. Pipeline may enqueue stepData(1) on chunkExecutor;
- * this allows native managedBlock pumping, and deliberately does not promise one slice per tick.
- * Both phase markers remain in the same NBT as their contents. Only the owner sets complete. */
+/** One unpublished chunk. Each call on the chunk executor processes 16 columns, one section,
+ * or one metadata cleanup. The caller starts native lighting only after all writers finish. */
 public final class MacroTerrainTask {
     private enum Stage { PLAN, SECTIONS, HEIGHTS, METADATA, DATA_READY, LIGHT, DONE }
     public record Stats(long cellVisits, int changedBlocks, int destroyedBlockEntities, int waterSeeds,
@@ -31,96 +26,72 @@ public final class MacroTerrainTask {
     private final MacroTerrain.Phase phase;
     private final MacroSectionEdit edits;
     private final List<MacroPlanner.Site> sites;
-    private final int[] ground = new int[256], lowestWater = new int[256];
-    private final MacroShape.Column[] profiles = new MacroShape.Column[256];
-    private final boolean[] exposed = new boolean[256];
+    private final int[] ground, lowestWater;
+    private final MacroShape.Column[] profiles;
+    private final boolean[] exposed;
     private final int waterHeight;
     private final boolean fungal;
     private Stage stage;
     private int column, section, metadataWork, steps;
     private long visits, nanos;
-    private CompletableFuture<Void> lighting = CompletableFuture.completedFuture(null);
+    private CompletableFuture<Void> lighting;
 
-    MacroTerrainTask(LevelChunk chunk, UniverseCatalog.Entry entry, CompoundTag state, MacroTerrain.Phase phase, MacroPlanner planner) {
+    MacroTerrainTask(LevelChunk chunk, UniverseCatalog.Entry entry, CompoundTag state,
+                     MacroTerrain.Phase phase, List<MacroPlanner.Site> sites) {
         this.chunk = chunk; this.entry = entry; this.state = state; this.phase = phase;
+        this.sites = sites;
         edits = new MacroSectionEdit(chunk);
-        sites = planner.intersecting(chunk.getPos().x, chunk.getPos().z);
         waterHeight = Math.max(chunk.getMinBuildHeight() + 1, Math.min(chunk.getMaxBuildHeight(), entry.traits().floodHeight()));
-        fungal = entry.traits().fungal(); stage = Stage.PLAN;
+        fungal = entry.traits().fungal();
         section = chunk.getSectionsCount() - 1;
-        Arrays.fill(exposed, true); Arrays.fill(lowestWater, Integer.MAX_VALUE);
-        if (phase == MacroTerrain.Phase.BEFORE_RUINS && sites.isEmpty()) stage = Stage.DONE;
-    }
-    private MacroTerrainTask(LevelChunk chunk, CompoundTag state, MacroTerrain.Phase phase) {
-        this.chunk = chunk; this.state = state; this.phase = phase; entry = null; edits = null;
-        sites = List.of(); waterHeight = 0; fungal = false; stage = Stage.DONE;
-    }
-    static MacroTerrainTask skipped(LevelChunk chunk, CompoundTag state, MacroTerrain.Phase phase) {
-        return new MacroTerrainTask(chunk, state, phase);
+        // 洪水自顶向下看遮挡，不使用地面轮廓。两类任务只分配各自的列数据。
+        if (phase == MacroTerrain.Phase.AFTER_RUINS) {
+            stage = Stage.SECTIONS;
+            exposed = new boolean[256]; Arrays.fill(exposed, true);
+            lowestWater = new int[256]; Arrays.fill(lowestWater, Integer.MAX_VALUE);
+            ground = null; profiles = null;
+        } else {
+            stage = Stage.PLAN;
+            ground = new int[256]; profiles = new MacroShape.Column[256];
+            exposed = null; lowestWater = null;
+        }
     }
     public static String marker(MacroTerrain.Phase phase) {
         return phase == MacroTerrain.Phase.BEFORE_RUINS ? "macro_before_v1" : "macro_flood_v1";
     }
     public boolean complete() { return stage == Stage.DONE; }
     public boolean dataReady() { return stage == Stage.DATA_READY || stage == Stage.LIGHT || complete(); }
-    public boolean awaitingLight() { return stage == Stage.LIGHT && !lighting.isDone(); }
-    public CompletableFuture<Void> lighting() { return lighting; }
     public Stats stats() {
-        return new Stats(visits, edits == null ? 0 : edits.changedBlocks(), edits == null ? 0 : edits.destroyedEntities(),
-            edits == null ? 0 : edits.waterSeeds(), metadataWork, steps, nanos);
+        return new Stats(visits, edits.changedBlocks(), edits.destroyedEntities(), edits.waterSeeds(), metadataWork, steps, nanos);
     }
-    /** Synchronous, one-chunk variant for the existing runPostLoad callback. This is NOT
-     * cross-tick work: it finishes a fixed 16+sectionCount+16+1 slices without waiting on I/O.
-     * The caller may place small ruins after this, then submit lighting only after all writers. */
-    public void finishData() {
-        int bound = chunk.getSectionsCount() + 34;
-        for (int i = 0; i < bound && !dataReady(); i++) stepData(1);
-        if (!dataReady()) throw new IllegalStateException("Macro chunk data budget exceeded");
-    }
-    public boolean stepData(int workUnits) { return advance(workUnits, false); }
-    public boolean step(int workUnits) { return advance(workUnits, true); }
 
-    private boolean advance(int workUnits, boolean startLight) {
-        if (workUnits < 1 || workUnits > 64) throw new IllegalArgumentException("Macro work units must be 1..64");
-        if (complete()) return true;
+    public void stepData() {
+        if (dataReady()) return;
         if (!(chunk.getLevel() instanceof ServerLevel level) || !level.getServer().isSameThread())
             throw new IllegalStateException("Macro step requires the server thread");
         long started = System.nanoTime(); steps++;
         try {
-            for (int unit = 0; unit < workUnits && !complete(); unit++) {
-                switch (stage) {
-                    case PLAN -> planColumns();
-                    case SECTIONS -> changeSection();
-                    case HEIGHTS -> repairColumns();
-                    case METADATA -> {
-                        metadataWork = edits.metadataWork();
-                        edits.cleanSchedulesAndPoi(level.getGameTime());
-                        if (phase == MacroTerrain.Phase.AFTER_RUINS) seedWater(level.getGameTime());
-                        stage = Stage.DATA_READY;
-                    }
-                    case DATA_READY -> {
-                        if (!startLight) return false;
-                        lighting = edits.finishLighting(); stage = Stage.LIGHT;
-                    }
-                    case LIGHT -> {
-                        if (!lighting.isDone()) return false;
-                        finish();
-                    }
-                    case DONE -> {}
+            switch (stage) {
+                case PLAN -> planColumns();
+                case SECTIONS -> changeSection();
+                case HEIGHTS -> repairColumns();
+                case METADATA -> {
+                    metadataWork = edits.metadataWork();
+                    edits.cleanSchedulesAndPoi(level.getGameTime());
+                    if (phase == MacroTerrain.Phase.AFTER_RUINS) seedWater(level.getGameTime());
+                    stage = Stage.DATA_READY;
                 }
             }
-            return complete();
         } finally { nanos += System.nanoTime() - started; }
     }
-    CompletableFuture<Void> submitCombinedLighting(MacroTerrainTask earlier) {
-        if (!dataReady() || earlier != null && !earlier.dataReady()) throw new IllegalStateException("Unfinished macro data");
-        var earlierBits = earlier == null || earlier.edits == null ? new java.util.BitSet() : earlier.edits.changedPositions();
-        lighting = edits == null ? earlier == null || earlier.edits == null ? CompletableFuture.completedFuture(null)
-            : earlier.edits.finishLighting() : edits.finishLighting(earlierBits);
-        if (stage != Stage.DONE) stage = Stage.LIGHT;
-        if (earlier != null) { earlier.lighting = lighting; if (!earlier.complete()) earlier.stage = Stage.LIGHT; }
+
+    public CompletableFuture<Void> submitLighting() {
+        if (stage != Stage.DATA_READY) throw new IllegalStateException("Macro data must be ready before lighting");
+        lighting = edits.finishLighting();
+        stage = Stage.LIGHT;
         return lighting;
     }
+
     /** Call on chunkExecutor after lighting completes, before publishing/setting complete. */
     public void finish() {
         if (complete()) return;
@@ -161,8 +132,6 @@ public final class MacroTerrainTask {
                 BlockState after = phase == MacroTerrain.Phase.AFTER_RUINS ? flood(c, worldY, before)
                     : material(profiles[c], ground[c], worldY, before, fungal);
                 edits.set(x, worldY, z, before, after);
-                if (after != before && after.getFluidState().getType() == Fluids.WATER)
-                    lowestWater[c] = Math.min(lowestWater[c], worldY);
             }
         } finally { data.release(); }
         if (--section < 0) stage = Stage.HEIGHTS;
@@ -174,6 +143,8 @@ public final class MacroTerrainTask {
     private BlockState flood(int column, int y, BlockState before) {
         var result = SurfaceFlood.step(before, y, waterHeight, exposed[column]);
         exposed[column] = result.exposedBelow();
+        if (result.state() != before && result.state().getFluidState().getType() == Fluids.WATER)
+            lowestWater[column] = Math.min(lowestWater[column], y);
         return result.state();
     }
     private void seedWater(long time) {

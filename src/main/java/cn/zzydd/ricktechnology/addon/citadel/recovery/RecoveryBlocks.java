@@ -10,8 +10,6 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.storage.ChunkSerializer;
-import net.minecraft.world.level.chunk.storage.IOWorker;
 import net.minecraft.world.ticks.LevelChunkTicks;
 
 import java.util.BitSet;
@@ -107,11 +105,7 @@ final class RecoveryBlocks {
                 case SAVE -> {
                     if (changed.isEmpty() && !ticksChanged) { next(Step.DONE); continue; }
                     if (save == null) {
-                        if (!(city.getChunkSource().chunkScanner() instanceof IOWorker storage)) {
-                            throw new IllegalStateException("Citadel world lacks its native region worker");
-                        }
-                        save = storage.store(chunkPos, ChunkSerializer.write(city, chunk))
-                            .thenCompose(ignored -> storage.synchronize(true));
+                        save = RecoveryIo.save(city, chunk);
                         budget.spend(1024);
                         return false;
                     }
@@ -140,6 +134,12 @@ final class RecoveryBlocks {
         BlockState expected = target(index);
         boolean hasEntity = chunk.getBlockEntities().containsKey(pos);
         if (actual == expected && !hasEntity) { budget.spend(1); return; }
+        // Blueprints contain air here. Even a full reset must let ReturnMove take the live
+        // inventory after successful recovery, never clear it as an ordinary map container.
+        if (expected.isAir() && ReturnPlacement.protectedOverlay(chunk, pos, actual)) {
+            budget.spend(1);
+            return;
+        }
         changed.set(index);
         data.changed = true;
         data.setDirty();

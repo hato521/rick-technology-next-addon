@@ -116,28 +116,28 @@ public final class EmergencyAftermathConfigTest {
             Files.writeString(file,complete);var result=AddonConfigFile.read(file);
             assert !result.settings().emergencyAftermath().enabled()&&result.settings().emergencyAftermath().threshold()==2;
             assert result.settings().emergencyAftermath().penaltyMinutes()==0.5&&Files.readString(file).equals(complete);
-            String legacy=bom+"# 玩家配置"+newline+"debug = true"+newline+"emergencyOpenTicks = 1"+newline;
+            String legacy=bom+"# 玩家配置"+newline+"moreDebugInfo = true"+newline+"emergencyOpenTicks = 1"+newline;
             Files.writeString(file,legacy);result=AddonConfigFile.read(file);String upgraded=Files.readString(file);
-            assert result.settings().debug()&&result.settings().emergencyOpenTicks()==1&&result.settings().emergencyAftermath().equals(EmergencyAftermathOptions.DEFAULTS);
+            assert result.settings().moreDebugInfo()&&result.settings().emergencyOpenTicks()==1&&result.settings().emergencyAftermath().equals(EmergencyAftermathOptions.DEFAULTS);
             assert containsLines(upgraded,legacy)&&upgraded.contains("emergencyAftermathMinutes = 10"+newline);
             if(newline.equals("\r\n"))assert !upgraded.replace("\r\n","").contains("\n");
             AddonConfigFile.read(file);assert Files.readString(file).equals(upgraded);
         }
-        for(String source:List.of("debug = true\n[other]\nemergencyAftermathMinutes = false\n", "emergencyAftermathEffects = [\n")) {
+        for(String source:List.of("moreDebugInfo = true\n[other]\nemergencyAftermathMinutes = false\n", "emergencyAftermathEffects = [\n")) {
             Files.writeString(file,source);var result=AddonConfigFile.read(file);
             assert result.settings().emergencyAftermath().equals(EmergencyAftermathOptions.DEFAULTS);
             assert Files.readString(file).equals(source);
         }
     }
     private static EmergencyAftermathOptions valid(Path file,String key,String value)throws Exception {
-        Files.writeString(file,"debug = true\n"+key+" = "+value+"\n");var result=AddonConfigFile.read(file);
+        Files.writeString(file,"moreDebugInfo = true\n"+key+" = "+value+"\n");var result=AddonConfigFile.read(file);
         assert result.failure()==null&&result.invalidKeys().isEmpty():key+"="+value+" "+result.failure()+result.invalidKeys();
-        assert result.settings().debug();return result.settings().emergencyAftermath();
+        assert result.settings().moreDebugInfo();return result.settings().emergencyAftermath();
     }
     private static EmergencyAftermathOptions invalid(Path file,String key,String value)throws Exception {
-        String original="debug = true\n"+key+" = "+value+"\n";Files.writeString(file,original);var result=AddonConfigFile.read(file);
+        String original="moreDebugInfo = true\n"+key+" = "+value+"\n";Files.writeString(file,original);var result=AddonConfigFile.read(file);
         assert result.failure()==null&&result.invalidKeys().equals(List.of(key)):key+"="+value+" "+result.failure()+result.invalidKeys();
-        assert result.settings().debug()&&containsLines(Files.readString(file),original);return result.settings().emergencyAftermath();
+        assert result.settings().moreDebugInfo()&&containsLines(Files.readString(file),original);return result.settings().emergencyAftermath();
     }
     // Functional grouping can move old settings; every original value/comment line still survives.
     private static boolean containsLines(String updated,String original){

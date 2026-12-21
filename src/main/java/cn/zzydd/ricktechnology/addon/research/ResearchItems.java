@@ -1,7 +1,6 @@
 package cn.zzydd.ricktechnology.addon.research;
 
 import cn.zzydd.ricktechnology.addon.RickTechnologyAddon;
-import cn.zzydd.ricktechnology.addon.citadel.trade.CitadelTradePolicy;
 import cn.zzydd.ricktechnology.addon.upgrade.UpgradeRegistry;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -15,7 +14,6 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
@@ -48,10 +46,6 @@ public final class ResearchItems {
         return TERMINAL.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING,facing);
     }
     public static ItemStack eraser(){return new ItemStack(ERASER.get());}
-    public static MerchantOffer offer(double multiplier){
-        var price=new ItemStack(Items.DIAMOND,Math.max(1,(int)Math.round(6*multiplier)));
-        return new MerchantOffer(price,ItemStack.EMPTY,eraser(),3,0,CitadelTradePolicy.REPUTATION_MULTIPLIER);
-    }
     public static ItemStack note(int index){
         var stack=new ItemStack(NOTE.get());
         stack.getOrCreateTag().putInt("Entry",Math.floorMod(index,3));return stack;

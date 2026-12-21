@@ -37,6 +37,8 @@ public final class CitadelResident extends AbstractVillager implements VoidState
     private static final EntityDataAccessor<Integer> SKIN = SynchedEntityData.defineId(CitadelResident.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> PHASED = SynchedEntityData.defineId(CitadelResident.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> AIMING = SynchedEntityData.defineId(CitadelResident.class, EntityDataSerializers.BOOLEAN);
+    // Tracking clients reconstruct the two-hand setup and release from one server timestamp.
+    private static final EntityDataAccessor<Long> PASSAGE_START = SynchedEntityData.defineId(CitadelResident.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> FLOOR_ENTRY = SynchedEntityData.defineId(CitadelResident.class, EntityDataSerializers.LONG);
 
     final ResidentSecurity security = new ResidentSecurity();
@@ -59,6 +61,19 @@ public final class CitadelResident extends AbstractVillager implements VoidState
     }
     private boolean born;
     private int districtAtBirth = -1;
+    private int tradePercent;
+    // Orders and live endpoints have different lifetimes. The base finishes payment
+    // before the pair finishes closing. Keep each buyer's two real endpoints until
+    // removal, including cancellation and timeout. Residents and links are noSave.
+    private int passageRequests;
+    private final java.util.Set<cn.zzydd.mcmod.rick_technology.portal.PortalEntity> serviceDoors=new java.util.HashSet<>();
+    void trackPassage(cn.zzydd.mcmod.rick_technology.portal.PortalEntity endpoint){serviceDoors.add(endpoint);}
+    void releaseOrder(){if(passageRequests>0)passageRequests--;}
+    private boolean awaitingPassage() {
+        if(!serviceDoors.isEmpty())serviceDoors.removeIf(Entity::isRemoved);
+        return passageRequests>0||!serviceDoors.isEmpty();
+    }
+    int pricePercent() { return tradePercent; }
     private int idleRemaining;
     private boolean canEscape;
     private boolean phaseEscape;
@@ -90,6 +105,29 @@ public final class CitadelResident extends AbstractVillager implements VoidState
         entityData.define(PHASED, false);
         entityData.define(AIMING, false);
         entityData.define(FLOOR_ENTRY, -1L);
+        entityData.define(PASSAGE_START, -1L);
+    }
+
+    float passageAge(float partial) {
+        long start=entityData.get(PASSAGE_START);
+        if(start<0)return -1;
+        float age=level().getGameTime()-start+partial;
+        return age<0 || age>FieldPassage.ANIMATION_TICKS ? -1 : age;
+    }
+    void startPassage() {
+        passageRequests++;
+        mind.stop(this);
+        entityData.set(PASSAGE_START,level().getGameTime());
+    }
+    void endPassage() { entityData.set(PASSAGE_START,-1L); }
+    void facePassage(Vec3 point) {
+        var aim=point.subtract(getEyePosition());
+        if(aim.horizontalDistanceSqr()<.001)return;
+        float yaw=ResidentJourney.yaw(aim);
+        setYRot(yaw);
+        setYHeadRot(yaw);
+        setYBodyRot(yaw);
+        setXRot((float)(-Math.atan2(aim.y,aim.horizontalDistance())*180/Math.PI));
     }
 
     void startFloorEntry(long tick) { entityData.set(FLOOR_ENTRY, tick); }
@@ -115,9 +153,12 @@ public final class CitadelResident extends AbstractVillager implements VoidState
         gear = ResidentGear.create(this, choices, options.rangedChance(), level.getDifficulty());
         var roll = CitadelTradePolicy.roll(choices, options.tradePriceMultiplier(),
             options.rareTradeChance(), CitadelTradeOffers::stackLimit);
+        tradePercent = roll.percent();
         offers = CitadelTradeOffers.create(roll, choices);
-        // Stable city-only supply. Keep the random rows and field rescue prices intact.
-        if(!isFieldResident()) offers.add(cn.zzydd.ricktechnology.addon.research.ResearchItems.offer(options.tradePriceMultiplier()));
+        if(!isFieldResident()){
+            CitadelTradeOffers.addCitySupplies(offers, options.tradePriceMultiplier(), roll.percent());
+            CitadelTradeOffers.addCabinetOffer(offers,options.tradePriceMultiplier(),roll.percent(),getUUID().getLeastSignificantBits());
+        }
         if (isFieldResident()) rescueTrade = RescueTrade.birthPrice(options.tradePriceMultiplier(), roll.percent());
         born = true;
     }
@@ -161,8 +202,8 @@ public final class CitadelResident extends AbstractVillager implements VoidState
     }
 
     public boolean canTradeWith(ServerPlayer player) {
-        if (!(level() instanceof ServerLevel level) || player.level() != level || !available(level)
-            || !isAlive() || !player.isAlive() || player.isSpectator() || journey.busy() || citadelPhased()
+        if (passageAge(0)>=0 || !(level() instanceof ServerLevel level) || player.level() != level || !available(level)
+            || !isAlive() || !player.isAlive() || player.isSpectator() || (journey.busy() && !journey.mayPauseForTrade()) || citadelPhased()
             || (getTradingPlayer() != null && getTradingPlayer() != player) || distanceToSqr(player) > 64) return false;
         return level.getDifficulty() == Difficulty.PEACEFUL || !security.hostileTo(player.getUUID(), ResidentSecurity.now(level));
     }
@@ -182,6 +223,7 @@ public final class CitadelResident extends AbstractVillager implements VoidState
         if (getTradingPlayer() == serverPlayer && serverPlayer.containerMenu instanceof CitadelMerchantMenu menu
             && menu != tradeMenu) {
             tradeMenu = menu;
+            journey.pauseForTrade(this);
             getNavigation().stop();
             mind.stop(this);
             tradeMenu.opened(serverPlayer.serverLevel());
@@ -243,6 +285,7 @@ public final class CitadelResident extends AbstractVillager implements VoidState
         fieldOrigin = old.fieldOrigin;
         fieldGroup = old.fieldGroup;
         rescueTrade = old.rescueTrade;
+        tradePercent = old.tradePercent;
         idleRemaining = old.idleRemaining;
         canEscape = old.canEscape;
         phaseEscape = old.phaseEscape;
@@ -266,6 +309,11 @@ public final class CitadelResident extends AbstractVillager implements VoidState
             voice.pauseActivity();
             return;
         }
+        if (passageAge(0)>=0) {
+            getNavigation().stop();
+            voice.pauseActivity();
+            return;
+        }
         if (isNoAi()) {
             voice.pauseActivity();
             return;
@@ -283,6 +331,13 @@ public final class CitadelResident extends AbstractVillager implements VoidState
             if (tradeMenu != null) tradeMenu.browse(level);
             voice.pauseActivity();
             mind.stop(this);
+            return;
+        }
+        if (awaitingPassage()) {
+            // Continue to admit another buyer after the shot, but do not wander or
+            // retire under a customer's feet. Death/removal still cancels the service.
+            getNavigation().stop();
+            voice.pauseActivity();
             return;
         }
         if (canEscape && getHealth() <= getMaxHealth() * .25F) {

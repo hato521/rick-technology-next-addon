@@ -55,7 +55,13 @@ public final class VoidEvents {
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){if(e.getEntity() instanceof ServerPlayer p){VoidPhase.login(p);PhasePolicy.send(p);}}
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)VoidPhase.logout(p);}
     @SubscribeEvent public static void changed(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p)VoidPhase.changedDimension(p);}
-    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e){if(e.getEntity() instanceof ServerPlayer p){VoidPhase.resetInput(p);if(VoidState.active(p))VoidPhase.clear(p);}}
+    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e){
+        if(e.getEntity() instanceof ServerPlayer p){
+            VoidPhase.resetInput(p);
+            if(VoidState.active(p))VoidPhase.clear(p);
+            VoidPhase.rescueNotice(p);
+        }
+    }
     @SubscribeEvent public static void track(PlayerEvent.StartTracking e){
         if(e.getEntity() instanceof ServerPlayer observer&&e.getTarget() instanceof ServerPlayer target)AddonNetwork.send(observer,VoidPhase.snapshot(target));
     }

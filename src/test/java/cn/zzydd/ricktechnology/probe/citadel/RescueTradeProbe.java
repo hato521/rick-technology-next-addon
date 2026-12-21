@@ -326,7 +326,9 @@ public final class RescueTradeProbe {
         }
         require(PortalGunData.energy(ParallelChunkRules.greenGun(zero)) == 0, "Loot and Prime gift retain possible zero energy");
         var neutral = RescueTrade.birthPrice(1, 0);
-        require(neutral.primaryCount() == 31 && neutral.secondaryCount() == 24, "R07 exact base price");
+        require(neutral.primaryCount() == 20 && neutral.secondaryCount() == 1
+            && neutral.entry().primary().itemId().equals("minecraft:netherite_ingot")
+            && neutral.entry().secondary().itemId().equals("minecraft:heart_of_the_sea"), "R07 exact base price");
     }
 
     private static void require(boolean value, String reason) {

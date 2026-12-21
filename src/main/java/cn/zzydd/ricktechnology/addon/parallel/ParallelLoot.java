@@ -20,10 +20,16 @@ public final class ParallelLoot {
     }
     public static Result reduce(List<ItemStack> source,UniverseOptions options,boolean base,
             RandomGenerator random,boolean allowReward,Supplier<ItemStack> rewardFactory){
-        return reduce(parse(source,0,new int[]{4096}),options,base,random,allowReward,rewardFactory);
+        return reduce(source,options,base,random,allowReward,rewardFactory,null);
+    }
+    // Only MirrorInventories can attach a stock budget. Ordinary and lazy natural fills
+    // keep the same reducer, even when the original provenance fallback calls them a base.
+    static Result reduce(List<ItemStack> source,UniverseOptions options,boolean base,
+            RandomGenerator random,boolean allowReward,Supplier<ItemStack> rewardFactory,MirrorStock stock){
+        return reduce(parse(source,0,new int[]{LocalInventories.MAX_ITEMS}),options,base,random,allowReward,rewardFactory,stock);
     }
     private static Result reduce(Inventory inventory,UniverseOptions options,boolean base,
-            RandomGenerator random,boolean allowReward,Supplier<ItemStack> rewardFactory){
+            RandomGenerator random,boolean allowReward,Supplier<ItemStack> rewardFactory,MirrorStock stock){
         List<ItemStack> source=inventory.stacks();
         var result=new ArrayList<ItemStack>(source.size());
         for(int i=0;i<source.size();i++)result.add(ItemStack.EMPTY);
@@ -35,8 +41,8 @@ public final class ParallelLoot {
                 ItemStack stack=source.get(slot);
                 if(!stack.isEmpty()&&!inventory.boxes().containsKey(slot))totals.merge(stack.getItem(),(long)stack.getCount(),Math::addExact);
             }
-            // Player/base storage has no per-item cap. Its former MAX_VALUE sentinel is
-            // reachable when multiple large stacks of one item are mirrored together.
+            // Normal player retention has no natural cap. Keep long totals even if the
+            // later mirror-only policy will limit a particular material.
             long cap=base?Long.MAX_VALUE:policy.itemCap();
             totals.replaceAll((item,total)->Math.min(cap,round(total*policy.quantityRetention(),random)));
             for(int slot=0;slot<source.size();slot++){
@@ -46,7 +52,8 @@ public final class ParallelLoot {
                     int used=shells.getOrDefault(stack.getItem(),0);
                     if(used>=policy.itemCap())continue;
                     shells.put(stack.getItem(),used+1);
-                    var inner=reduce(box,options,base,random,allowReward,rewardFactory);
+                    if(stock!=null&&stock.keep(stack.getItem(),1)==0)continue;
+                    var inner=reduce(box,options,base,random,allowReward,rewardFactory,stock);
                     var edit=inventory.edits().get(slot);int offset=0;
                     for(var view:edit.views()) {
                         for(int index=0;index<view.items().size();index++)
@@ -55,9 +62,16 @@ public final class ParallelLoot {
                     edit.write();result.set(slot,edit.stack());continue;
                 }
                 int count=(int)Math.min(stack.getCount(),totals.get(stack.getItem()));
-                if(count>0){ItemStack copy=stack.copy();copy.setCount(count);result.set(slot,copy);totals.put(stack.getItem(),totals.get(stack.getItem())-count);}
+                if(count==0)continue;
+                // Spend the ordinary roll first, in original slot order. Descend into a box
+                // at its own slot so siblings and ancestors cannot each claim a fresh quota.
+                totals.put(stack.getItem(),totals.get(stack.getItem())-count);
+                if(stock!=null)count=stock.keep(stack.getItem(),count);
+                if(count>0)result.set(slot,stack.copyWithCount(count));
             }
         }
+        // This inventory's independent roll only sees the remaining empty slots. A generated
+        // gun or module must never be mistaken for copied stock by a later parent pass.
         boolean reward=false;
         if(allowReward&&random.nextDouble()<options.greenGunChance()){
             for(int slot=0;slot<result.size();slot++)if(result.get(slot).isEmpty()){
@@ -69,7 +83,7 @@ public final class ParallelLoot {
     private record Inventory(List<ItemStack> stacks,Map<Integer,Inventory> boxes,Map<Integer,LocalInventories.Edit> edits){}
     /** Preflight all nested inventories before any removal, including a failed outer survival roll. */
     private static Inventory parse(List<ItemStack> source,int depth,int[] budget){
-        if(depth>8||source.size()>budget[0])throw new IncompleteInventoryException("Nested container budget exceeded");
+        if(depth>LocalInventories.MAX_DEPTH||source.size()>budget[0])throw new IncompleteInventoryException("Nested container budget exceeded");
         budget[0]-=source.size();Map<Integer,Inventory> boxes=new LinkedHashMap<>();
         Map<Integer,LocalInventories.Edit> edits=new LinkedHashMap<>();
         for(int slot=0;slot<source.size();slot++){

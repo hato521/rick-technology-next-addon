@@ -73,6 +73,7 @@ public final class CitadelRecovery {
     private static volatile Baseline baseline = new BundledRecoveryBaseline();
 
     private final MinecraftServer server;
+    private final ReturnBarrel returnBarrel = new ReturnBarrel();
     private RecoveryData data;
     private RecoveryOwners owners;
     private RecoveryWork work;
@@ -151,6 +152,8 @@ public final class CitadelRecovery {
             recovery.selfWrite = null;
             return;
         }
+        // The vanilla barrel toggles OPEN for viewers. Treating that as damage would schedule a refill.
+        if (recovery.returnBarrel.lidChanged(city, position, before, after)) return;
         recovery.data.block(ChunkPos.asLong(position), cell(city, position));
         if (recovery.work != null) recovery.work.mutated(position);
         if (recovery.data.cycle.repairing() && !city.players().isEmpty()) recovery.data.adminTail = true;
@@ -261,6 +264,7 @@ public final class CitadelRecovery {
             if (!effective || data.cycle.fast() && occupied) release();
             else repair(source, city);
         } else if (data.cycle.open()) {
+            returnBarrel.tick(this, city, data);
             waiting(source, city, effective, occupied);
         }
     }
@@ -311,6 +315,7 @@ public final class CitadelRecovery {
             case PROTECTION_STARTED -> announce("瑞城因存在掉落物或墓碑额外延长最多15分钟重置时间");
             case START -> {
                 stopWaiting();
+                returnBarrel.pause();
                 data.changed = false;
                 data.beginBatch(source.version(), false);
                 Diagnostics.info("CITADEL_REPAIR_STARTED", "mode", data.cycle.mode(), "work", data.remainingWork());
@@ -338,6 +343,10 @@ public final class CitadelRecovery {
                 work.report();
                 release();
                 data.cycle.complete();
+                // Occupancy changes the admin revision too. Count successful structural resets
+                // only, so replaying a saved in-progress recovery produces the same fare epoch.
+                if (reset) data.barrelReset = Math.incrementExact(data.barrelReset);
+                returnBarrel.repaired(reset);
                 data.version = source.version();
                 data.targetVersion = "";
                 data.changed = false;
@@ -374,6 +383,7 @@ public final class CitadelRecovery {
 
     private void release() {
         stopWaiting();
+        returnBarrel.pause();
         if (work != null) {
             work.close();
             work = null;

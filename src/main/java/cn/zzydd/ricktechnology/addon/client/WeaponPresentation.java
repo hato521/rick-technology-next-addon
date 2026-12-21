@@ -1,5 +1,7 @@
 package cn.zzydd.ricktechnology.addon.client;
 
+import cn.zzydd.mcmod.rick_technology.api.GunMounts;
+import cn.zzydd.mcmod.rick_technology.client.api.GunClientModels;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunTier;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
@@ -29,7 +31,7 @@ import org.joml.*;
 import java.util.UUID;
 
 /** 【主附属】WeaponHandMixin 只替换杀伤模块枪的第一人称握姿，
- * 仍渲染本体原 OBJ/贴图；普通传送枪保留本体/原版手持动画。无客户端伤害或开火预测。
+ * GunClientModels 解析本体和第三方外观的握把、前端与展示变换。普通传送枪保留原手持动画。
  * 联动：ClientWeaponFeedback 的成功开火 S2C -> fired/stop；ModuleStore 授权；
  * WeaponPoseGeometry -> weapon/MuzzleAim 唯一枪口坐标；RhinoAnimation/WeaponPoseState 管理有限动画。
  * beta5 only replaces the skin-arm grip; the beta3 gun rig is retained. Laser recoil is disabled
@@ -52,7 +54,7 @@ public final class WeaponPresentation {
         if(local==null||!local.getUUID().equals(owner)||hand<0||hand>1||mode<0||mode>2)return;
         ItemStack gun=local.getItemInHand(InteractionHand.values()[hand]);
         if(!ModuleStore.lethalActive(gun)||ModuleStore.weaponMode(gun)!=mode||yellow!=yellow(gun))return;
-        long now=System.nanoTime();HANDS[hand].update(key(gun),true,now);HANDS[hand].fired(mode,now);
+        long now=System.nanoTime();HANDS[hand].update(key(gun),GunClientModels.resolve(gun),true,now);HANDS[hand].fired(mode,now);
     }
     public static void stop(){long now=System.nanoTime();for(var state:HANDS)state.stop(now);}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
@@ -61,7 +63,8 @@ public final class WeaponPresentation {
         long now=System.nanoTime();
         for(InteractionHand hand:InteractionHand.values()){
             ItemStack gun=local.getItemInHand(hand);
-            HANDS[hand.ordinal()].update(ModuleStore.supported(gun)?key(gun):null,projectileMode(gun),now);
+            if(ModuleStore.supported(gun))HANDS[hand.ordinal()].update(key(gun),GunClientModels.resolve(gun),projectileMode(gun),now);
+            else HANDS[hand.ordinal()].reset();
         }
     }
     private static void sync(){
@@ -100,7 +103,9 @@ public final class WeaponPresentation {
         // Inspect the actual held stack, not an equip-animation snapshot from before module removal.
         ItemStack current=local.getItemInHand(hand);
         if(!ModuleStore.supported(current)||!key(stack).equals(key(current)))return false;
-        state.update(key(current),projectileMode(current),now);
+        var definition=GunClientModels.resolve(current);
+        if(stack!=current&&GunClientModels.resolve(stack)!=definition)return false;
+        state.update(key(current),definition,projectileMode(current),now);
         float weight=(float)state.weight(now);if(weight<=0||!ready())return false;
         boolean right=(hand==InteractionHand.MAIN_HAND?local.getMainArm():local.getMainArm().getOpposite())==HumanoidArm.RIGHT;
         boolean yellow=yellow(stack);double draw=state.drawProgress(now);
@@ -109,8 +114,9 @@ public final class WeaponPresentation {
         var camera=(WeaponCameraAccess)mc.gameRenderer;
         double projection=WeaponPoseGeometry.projectionRatio(camera.rtaddon$weaponFov(mc.gameRenderer.getMainCamera(),partial,false),
             camera.rtaddon$weaponFov(mc.gameRenderer.getMainCamera(),partial,true));
-        Matrix4f model=WeaponPoseGeometry.blend(nativePose(stack,local,right,equip,swing),
-            WeaponPoseGeometry.project(WeaponPoseGeometry.model(yellow,right,root),right,projection),weight);
+        var mounts=definition.mounts();
+        Matrix4f model=WeaponPoseGeometry.blend(nativePose(stack,right,equip,swing),
+            WeaponPoseGeometry.project(WeaponPoseGeometry.model(mounts,yellow,right,root),right,projection),weight);
         pose.pushPose();
         try{
             apply(pose,model);
@@ -123,18 +129,18 @@ public final class WeaponPresentation {
                 // Hands enter/leave below the frame together with the module's smooth transition.
                 pose.translate(0,-(1-weight)*.8,0);apply(pose,WeaponPoseGeometry.project(WeaponPoseGeometry.rig(yellow,right,root),right,projection));
                 boolean main=hand==InteractionHand.MAIN_HAND;
-                arm(local,pose,buffers,light,yellow,right,true,main);
+                arm(local,pose,buffers,light,mounts,yellow,right,true,main);
                 ItemStack other=local.getItemInHand(hand==InteractionHand.MAIN_HAND?InteractionHand.OFF_HAND:InteractionHand.MAIN_HAND);
-                if(other.isEmpty())arm(local,pose,buffers,light,yellow,right,false,main);
+                if(other.isEmpty())arm(local,pose,buffers,light,mounts,yellow,right,false,main);
             }finally{pose.popPose();}
         }
         if(state.flash(now)){
-            Vector3f muzzle=WeaponPoseGeometry.muzzle(yellow).sub(.5f,.5f,.5f);model.transformPosition(muzzle);
+            Vector3f muzzle=WeaponPoseGeometry.muzzle(mounts).sub(.5f,.5f,.5f);model.transformPosition(muzzle);
             flash(pose,buffers,muzzle,yellow,(float)state.flashGrowth(now));state.flashed();
         }
         return true;
     }
-    static Matrix4f nativePose(ItemStack stack,AbstractClientPlayer player,boolean right,float equip,float swing){
+    static Matrix4f nativePose(ItemStack stack,boolean right,float equip,float swing){
         int side=right?1:-1;float root=(float)java.lang.Math.sqrt(swing),s=(float)java.lang.Math.sin(root*java.lang.Math.PI);
         PoseStack nativePose=new PoseStack();
         nativePose.translate(-.4f*s*side,.2f*java.lang.Math.sin(root*2*java.lang.Math.PI),-.2f*java.lang.Math.sin(swing*java.lang.Math.PI));
@@ -143,16 +149,18 @@ public final class WeaponPresentation {
         nativePose.mulPose(Axis.ZP.rotationDegrees(side*-20*(float)java.lang.Math.sin(swing*swing*java.lang.Math.PI)));
         nativePose.mulPose(Axis.XP.rotationDegrees(-80*s));nativePose.mulPose(Axis.YP.rotationDegrees(side*-45));
         var context=right?ItemDisplayContext.FIRST_PERSON_RIGHT_HAND:ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
-        Minecraft.getInstance().getItemRenderer().getModel(stack,player.level(),player,player.getId()).getTransforms().getTransform(context).apply(!right,nativePose);
+        // Same display transform as the base's real held pass. NONE below is already in view space.
+        GunClientModels.applyTransform(stack,context,nativePose,!right);
         return new Matrix4f(nativePose.last().pose());
     }
-    private static void arm(AbstractClientPlayer player,PoseStack pose,MultiBufferSource buffers,int light,boolean yellow,boolean right,boolean primary,boolean main){
+    private static void arm(AbstractClientPlayer player,PoseStack pose,MultiBufferSource buffers,int light,GunMounts mounts,
+                            boolean yellow,boolean right,boolean primary,boolean main){
         var renderer=Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player);
         if(!(renderer instanceof PlayerRenderer skin))return;
         boolean armRight=primary==right;
         pose.pushPose();
         try{
-            apply(pose,WeaponPoseGeometry.pistolArm(yellow,right,primary,"slim".equals(player.getModelName())));
+            apply(pose,WeaponPoseGeometry.pistolArm(mounts,yellow,right,primary,"slim".equals(player.getModelName())));
             GunInspection.weaponArm(main,armRight,pose);
             var model=skin.getModel();var texture=player.getSkinTextureLocation();
             renderNeutralArm(armRight?model.rightArm:model.leftArm,pose,buffers.getBuffer(RenderType.entitySolid(texture)),light);

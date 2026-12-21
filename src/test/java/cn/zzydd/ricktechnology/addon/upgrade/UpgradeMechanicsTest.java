@@ -1,6 +1,7 @@
 package cn.zzydd.ricktechnology.addon.upgrade;
 
 import cn.zzydd.mcmod.rick_technology.api.PortalFluidBilling;
+import cn.zzydd.mcmod.rick_technology.item.PortalFluidItem;
 
 import cn.zzydd.mcmod.rick_technology.item.gun.*;
 import cn.zzydd.mcmod.rick_technology.config.ServerConfig;
@@ -25,6 +26,7 @@ import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.*;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ClickType;
@@ -46,7 +48,9 @@ public final class UpgradeMechanicsTest {
         var frozen=MappedRegistry.class.getDeclaredField("frozen");frozen.setAccessible(true);
         var holders=MappedRegistry.class.getDeclaredField("unregisteredIntrusiveHolders");holders.setAccessible(true);
         frozen.setBoolean(registry,false);holders.set(registry,new IdentityHashMap<>());
+        var bottle=new PortalFluidItem(PortalGunTier.RICK,new Item.Properties());
         try {
+            register("rtaddon_test:green_bottle",bottle);
             blueGun=register("rtaddon_test:blue",new PortalGunItem(PortalGunTier.PROTOTYPE,new Item.Properties()));
             greenGun=register("rtaddon_test:green",new PortalGunItem(PortalGunTier.RICK,new Item.Properties()));
             yellowGun=register("rtaddon_test:yellow",new PortalGunItem(PortalGunTier.EVIL_MORTY,new Item.Properties()));
@@ -57,6 +61,7 @@ public final class UpgradeMechanicsTest {
             lethal=register(UpgradeKind.LETHAL.id(),new UpgradeItem(UpgradeKind.LETHAL));
             anchor=register(UpgradeKind.INTERDIMENSIONAL_ANCHOR.id(),new UpgradeItem(UpgradeKind.INTERDIMENSIONAL_ANCHOR));
         } finally {registry.freeze();}
+        workbenchBottles(bottle);
         cn.zzydd.ricktechnology.addon.phase.VoidMechanicsTest.verify();
         cn.zzydd.ricktechnology.addon.phase.VoidGeometryTest.verify();
         cn.zzydd.ricktechnology.addon.server.ManualTargetsTest.verify();
@@ -214,7 +219,58 @@ public final class UpgradeMechanicsTest {
         ModuleStore.writeContents(stack,contents(phase));assert ModuleOverload.active(stack)==0;
         assert ModuleOverload.refund(stack,1,ModuleOptions.DEFAULTS)==0;
     }
+    private static void workbenchBottles(PortalFluidItem bottle) {
+        var grid=new SimpleContainer(9);
+        int capacity=bottle.capacity();
+        for(int mask=0;mask<512;mask++) {
+            long missing=0;
+            for(int i=0;i<9;i++) {
+                var stack=new ItemStack(bottle,i==4?8:1);
+                if((mask & (1<<i))!=0) {
+                    bottle.fillBottle(stack,capacity-i-1);
+                    missing+=i+1;
+                } else if(i!=8) bottle.initializeFull(stack); // 末格另验旧瓶只读满量
+                grid.setItem(i,stack);
+            }
+            var issue=FullBottleRecipe.BottleIssue.inspect(grid,bottle);
+            if(mask==0) assert issue==null && !grid.getItem(8).hasTag();
+            else assert issue.equals(new FullBottleRecipe.BottleIssue(mask,0,missing));
+        }
+        var over=grid.getItem(4);
+        over.getOrCreateTag().putInt("rick_technology:bottle_uses",capacity+50);
+        var before=over.copy();
+        assert FullBottleRecipe.BottleIssue.inspect(grid,bottle).equals(new FullBottleRecipe.BottleIssue(495,16,40));
+        assert ItemStack.matches(before,over);
+        grid.setItem(4,ItemStack.EMPTY);
+        assert FullBottleRecipe.BottleIssue.inspect(grid,bottle)==null;
+        grid.setItem(4,new ItemStack(Items.GLASS_BOTTLE));
+        assert FullBottleRecipe.BottleIssue.inspect(grid,bottle)==null;
+        System.out.println("PASS workbench bottles: 512 layouts, stack count, legacy full, excess, incomplete and wrong item");
+    }
+
+    private static void workbenchModules() {
+        var gun=new ItemStack(greenGun);
+        assert ModuleStore.occupiedSlots(gun)==0 && !gun.hasTag();
+        var slots=contents();
+        // Sparse last slot, disabled weapon, duplicate reagent, then every slot filled.
+        var modules=List.of(lethal,green,green,anti,phase,anchor);
+        for(int i=0;i<modules.size();i++) {
+            int index=slots.size()-1-i;
+            slots.set(index,new ItemStack(modules.get(i)));
+            if(i==1)OverloadEnchantmentTest.enchant(slots.get(index),5);
+            ModuleStore.writeContents(gun,slots);
+            var before=gun.getTag().copy();
+            assert ModuleStore.occupiedSlots(gun)==i+1 && !ModuleStore.lethalActive(gun);
+            assert before.equals(gun.getTag()):"checking the recipe mutated the source gun";
+            assert ModuleStore.occupiedSlots(ItemStack.of(gun.save(new CompoundTag())))==i+1;
+        }
+        assert ModuleStore.overloadLevel(gun)==5;
+        ModuleStore.writeContents(gun,contents());
+        assert gun.hasTag() && ModuleStore.occupiedSlots(gun)==0:"empty module settings must not prevent upgrading";
+        System.out.println("PASS gun upgrade protection: 0..6 occupied slots, sparse disabled weapon, duplicate reagents, overload V, save/load and manual removal");
+    }
     private static void storage() {
+        workbenchModules();
         var first=gun(greenGun,green,anti);var second=gun(greenGun);var gold=gun(yellowGun,yellow);
         first.getOrCreateTag().putString("foreign","preserved");
         assert ModuleStore.flags(first)==5&&ModuleStore.flags(second)==0&&ModuleStore.flags(gold)==2;
@@ -401,7 +457,7 @@ public final class UpgradeMechanicsTest {
     private static void publishOptions(ModuleOptions options)throws Exception {
         var field=AddonConfig.class.getDeclaredField("current");field.setAccessible(true);
         var d=AddonConfigFile.DEFAULTS;
-        field.set(null,new AddonConfigFile.Settings(d.debug(),d.maxBindingsPerPlayer(),d.ySearchMaxAttempts(),d.ySearchMaxTicks(),
+        field.set(null,new AddonConfigFile.Settings(d.moreDebugInfo(),d.maxBindingsPerPlayer(),d.ySearchMaxAttempts(),d.ySearchMaxTicks(),
             d.ySafeBlocks(),d.emergencyChunkLoading(),d.pingTeleportSeconds(),d.pingBlockedBlocks(),d.emergencyOpenTicks(),d.emergencyFallMinHeight(),options));
     }
     /** Execute the registered module account, including cost capture before the native FE setter. */
@@ -660,11 +716,14 @@ public final class UpgradeMechanicsTest {
         int realEnergy=PortalGunData.energy(stack);assert UpgradePower.energyForGate(stack,realEnergy)==cost;
         assert PortalGunData.energy(stack)==realEnergy;assert UpgradePower.fuelCost(stack)==3;
         var scope=new PortalHooks.Scope(null,stack,new CompoundTag());scope.fuelCost=3;scope.pair=UUID.randomUUID();
-        PortalHooks.scoped(scope,()->ModuleOpeningAccount.INSTANCE.debit(stack));
+        var paid=PortalHooks.scoped(scope,()->ModuleOpeningAccount.INSTANCE.debit(stack));
         assert PortalGunData.energy(stack)==realEnergy&&PortalGunData.fluid(stack)==0;
-        // In fuel mode charged() must not consult a server/ledger. This player has no server.
+        assert paid.energy()==0&&paid.fluid()==3&&paid.additional().isEmpty();
+        // 代偿收据不能访问退款账本。这个测试玩家没有 server。
         var fake=(ServerPlayer)unsafe.allocateInstance(ServerPlayer.class);
-        PortalHooks.scoped(scope,()->{PortalHooks.charged(fake,stack,realEnergy,3);return null;});
+        try (var ignored = PortalHooks.enter(scope)) {
+            PortalHooks.chargedReceipt(fake,stack,paid.energy(),paid.fluid(),0,scope.refundOverload);
+        }
         assert PortalHooks.active()==null;
         PortalGunData.setEnergy(stack,cost*2,PortalGunTier.RICK);PortalGunData.setFluid(stack,3,PortalGunTier.RICK);
         assert UpgradePower.fuelCost(stack)==0;

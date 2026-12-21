@@ -157,6 +157,8 @@ public final class UniverseLifecycleRuntimeProbe {
             source.tickServerLifecycle();
             target.tickServerLifecycle();
         }
+        if(!Boolean.getBoolean("parallel.advancementTest"))
+            declaredSamples(server,source,target);
         if(Boolean.getBoolean("parallel.maxStacks")) {
             try {PortableContainersRuntimeProbe.maxStacks(server,p->cross(p,source),p->cross(p,target));}
             catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
@@ -194,6 +196,67 @@ public final class UniverseLifecycleRuntimeProbe {
         }finally {
             ((net.minecraft.server.level.ServerLevel)guest.level()).removePlayerImmediately(guest,Entity.RemovalReason.DISCARDED);
             UniverseRuntime.get(server).playerChanged(guest,false);
+        }
+    }
+    /** Exercise real registered seals, including the detached item edited inside a shulker.
+     * The vanilla unit host has no Forge item registry and cannot cover that path. */
+    private static void declaredSamples(MinecraftServer server,
+            cn.zzydd.mcmod.rick_technology.portal.PortalEntity source,
+            cn.zzydd.mcmod.rick_technology.portal.PortalEntity target) {
+        var seal=cn.zzydd.ricktechnology.addon.upgrade.CustomsSeal.ITEM.get();
+        int off=net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND;
+        for(String mode:java.util.List.of("offhand","inventory","box","missing","withdrawn","unfiled")){
+            var player=new FakePlayer(server.overworld(),new GameProfile(UUID.randomUUID(),"CustomsGuest"));
+            try {
+                var inv=player.getInventory();
+                cross(player,source);
+                inv.selected=0;
+                inv.setItem(0,new ItemStack(Items.DIAMOND));
+                inv.setItem(off,new ItemStack(seal));
+                forceDiamondDraw(player);
+                var first=ExpeditionService.manifest(player);
+                require(first.offer()!=null&&!first.offer().withdraw(),"Declare from the actual main hand");
+                boolean filed=!mode.equals("unfiled");
+                if(filed){
+                    var accepted=ExpeditionService.inspect(player,first.offer());
+                    require(accepted.mode().equals("declared")&&accepted.offer().withdraw(),"Single declaration per player");
+                    if(mode.equals("withdrawn")){
+                        require(ExpeditionService.inspect(player,accepted.offer()).mode().equals("ready"),"Withdraw");
+                        filed=false;
+                    }
+                }
+                boolean hand=mode.equals("offhand"),empty=mode.equals("missing"),boxOnly=mode.equals("box");
+                if(!hand)inv.setItem(off,new ItemStack(Items.SHIELD));
+                var box=new ItemStack(Items.SHULKER_BOX);
+                var slots=net.minecraft.core.NonNullList.withSize(27,ItemStack.EMPTY);
+                slots.set(1,inv.removeItem(0,1));
+                if(!empty)slots.set(23,new ItemStack(seal));
+                net.minecraft.world.ContainerHelper.saveAllItems(box.getOrCreateTagElement("BlockEntityTag"),slots);
+                inv.setItem(0,new ItemStack(Items.IRON_SWORD));
+                inv.setItem(2,box);
+                boolean loose=!empty&&!boxOnly;
+                if(loose){inv.setItem(12,new ItemStack(seal));inv.setItem(20,new ItemStack(seal));}
+                player.getEnderChestInventory().setItem(0,new ItemStack(seal));
+                var preview=ExpeditionService.manifest(player);
+                boolean protectedSample=filed&&!empty;
+                require(preview.rows().size()==1&&preview.rows().get(0).selected()==protectedSample,"Preview "+mode);
+                if(empty)require(preview.mode().equals("unarmed"),"Missing physical seal");
+                cross(player,target);
+                require(!ExpeditionService.active(player)&&player.level()==server.overworld(),"Completed "+mode);
+                var restored=net.minecraft.core.NonNullList.withSize(27,ItemStack.EMPTY);
+                net.minecraft.world.ContainerHelper.loadAllItems(inv.getItem(2).getTagElement("BlockEntityTag"),restored);
+                require(restored.get(1).is(Items.DIAMOND)==protectedSample,"Sample "+mode);
+                require(restored.get(23).is(seal)==(!empty&&!boxOnly),"Nested payment "+mode);
+                require(inv.getItem(12).is(seal)==(loose&&!mode.equals("inventory"))&&inv.getItem(20).is(seal)==loose,
+                        "Never consume a second seal "+mode);
+                require(hand?inv.getItem(off).isEmpty():inv.getItem(off).is(Items.SHIELD),"Offhand "+mode);
+                require(player.getEnderChestInventory().getItem(0).is(seal),"Never spend remote storage");
+                System.out.println("CUSTOMS_PORTAL mode="+mode+" saved="+protectedSample+" loose="+inv.countItem(seal)
+                        +" nested="+restored.get(23).getCount());
+            } finally {
+                player.serverLevel().removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);
+                UniverseRuntime.get(server).playerChanged(player,false);
+            }
         }
     }
     private static void graveAdvancement(net.minecraft.server.level.ServerLevel level,net.minecraft.server.level.ServerPlayer guest) {

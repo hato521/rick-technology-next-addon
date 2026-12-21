@@ -57,10 +57,12 @@ public final class ClientEvents {
     private static Boolean lastVoidBound;
     private static boolean phasePressed;
     @SubscribeEvent public static void holidaysEnd(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event){
+        OwnerSounds.clear();
         cn.zzydd.ricktechnology.addon.holiday.Holidays.disconnected();
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase!=TickEvent.Phase.END) return;
+        OwnerSounds.tick();
         GunInspection.tick();
         while(INSPECT.consumeClick()){} // Start strictly on the physical press below, never on repeat.
         ClientTargetState.tick();UniverseToast.tick();Minecraft mc=Minecraft.getInstance();
@@ -72,6 +74,20 @@ public final class ClientEvents {
         while(EMERGENCY.consumeClick()){}
         while(VOID.consumeClick()){}
     }
+    // Handle before either hand uses its item: a pearl in the main hand must stay in the inventory.
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGH)
+    public static void inspectManifest(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        if(!event.isUseItem())return;
+        Minecraft mc=Minecraft.getInstance();
+        if(mc.screen!=null||mc.player==null||!mc.player.isShiftKeyDown()||mc.player.isSpectator()
+                ||mc.hitResult==null||mc.hitResult.getType()!=net.minecraft.world.phys.HitResult.Type.MISS
+                ||mc.options.keyUse.same(EMERGENCY)
+                ||!mc.player.isHolding(cn.zzydd.ricktechnology.addon.upgrade.CustomsSeal.ITEM.get()))return;
+        event.setSwingHand(false);
+        event.setCanceled(true);
+        ManifestScreen.openSeal();
+    }
+
     @SubscribeEvent public static void key(net.minecraftforge.client.event.InputEvent.Key e){
         if(e.getAction()==1&&INSPECT.matches(e.getKey(),e.getScanCode())&&!EMERGENCY.matches(e.getKey(),e.getScanCode())&&!VOID.matches(e.getKey(),e.getScanCode()))GunInspection.start();
         if(e.getAction()==0||e.getAction()==1)phaseOrEmergency(EMERGENCY.matches(e.getKey(),e.getScanCode()),VOID.matches(e.getKey(),e.getScanCode()),e.getAction()==1);

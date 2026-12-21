@@ -122,6 +122,18 @@ public final class ModuleStore {
         tag.remove("aprilWindow");
         tag.putInt("weaponMode",mode);
     }
+    /** 绿升黄要保住槽内实物。重复的无尽和已关闭的杀伤都占槽，空枪遗留的设置不占槽。 */
+    static int occupiedSlots(ItemStack gun) {
+        if(!gun.hasTag())return 0;
+        var rows=data(gun).getList("Items",Tag.TAG_COMPOUND);
+        int mask=0;
+        for(int i=0;i<Math.min(rows.size(),SLOT_COUNT);i++) {
+            var row=rows.getCompound(i);
+            int slot=row.getByte("Slot")&255;
+            if(slot<SLOT_COUNT && row.getByte("Count")>0 && !row.getString("id").isEmpty())mask|=1<<slot;
+        }
+        return Integer.bitCount(mask);
+    }
     public static NonNullList<ItemStack> load(ItemStack stack) {
         NonNullList<ItemStack> contents=NonNullList.withSize(SLOT_COUNT,ItemStack.EMPTY);
         ListTag rows=data(stack).getList("Items",Tag.TAG_COMPOUND);

@@ -2,6 +2,8 @@ package cn.zzydd.ricktechnology.addon.parallel;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.entity.player.Inventory;
+import cn.zzydd.ricktechnology.addon.config.UniverseOptions;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.nbt.CompoundTag;
@@ -68,8 +70,89 @@ public final class ExpeditionInventoryTest {
         assert packet.items().stream().allMatch(row->row.count()>0);
         assert packet.items().stream().mapToLong(row->row.count()).sum()==loss;
         assert goods.stream().allMatch(stack->stack.getCount()==max);
-        System.out.println("PASS expedition 99 full stacks: one group, exact long total and protocol 4 rows");
+        coloredBoxes();
+        customsGroups();
+        declaredBox();
+        System.out.println("PASS expedition 99 full stacks: one group, exact long total and positive VarInt receipt rows");
         System.out.println("PASS expedition inventory: global net additions and immutable calculation");
+    }
+    private static UniverseOptions certainHalf() {
+        var d=UniverseOptions.DEFAULTS;
+        return new UniverseOptions(d.maxRetained(),d.maxMounted(),d.maxChunks(),d.borderRadius(),d.maxDiskGiB(),d.minimumFreeGiB(),
+                d.gcGraceMinutes(),d.mirrorChance(),d.ordinaryRetention(),d.baseRetention(),d.greenGunChance(),d.extraOres(),
+                d.ordinaryRuinChance(),d.baseRuinChance(),1,.5,d.capture());
+    }
+    private static void declaredBox() {
+        var record=new ExpeditionRecord(new CompoundTag());
+        assert record.confirm(ExpeditionRecord.prepare(List.of(),27L));
+        var carried=new java.util.ArrayList<>(java.util.Collections.nCopies(Inventory.SLOT_OFFHAND+1,ItemStack.EMPTY));
+        var hit=certainHalf();
+        var iron=new ItemStack(Items.IRON_INGOT,20);
+        carried.set(0,iron);
+        carried.set(Inventory.SLOT_OFFHAND,new ItemStack(Items.SPYGLASS));
+        var view=record.inspect(carried,hit,0,null);
+        assert record.inspect(carried,hit,0,view.offer()).mode().equals("declared");
+        carried.set(0,box(iron));
+        assert record.manifest(carried,hit,0).get(0).selected();
+        var result=record.plan(carried,hit,List.of(),0);
+        assert result.saved()!=null&&inside(result.items().get(0),0).getCount()==11;
+        assert inside(carried.get(0),0).getCount()==20;
+        carried.get(0).getOrCreateTagElement("BlockEntityTag").putString("Items","invalid");
+        var skipped=record.plan(carried,hit,List.of(),0);
+        assert skipped.skipped()&&skipped.saved()==null&&!skipped.items().get(Inventory.SLOT_OFFHAND).isEmpty();
+    }
+    private static void customsGroups() {
+        var record=new ExpeditionRecord(new CompoundTag());
+        assert record.confirm(ExpeditionRecord.prepare(List.of(box(new ItemStack(Items.DIAMOND,3))),57L));
+        var carried=new ArrayList<>(java.util.Collections.nCopies(Inventory.SLOT_OFFHAND+1,ItemStack.EMPTY));
+        var diamonds=new ItemStack(Items.DIAMOND);
+        carried.set(0,diamonds);
+        carried.set(1,box(diamonds.copyWithCount(31)));
+        carried.set(2,box(diamonds.copyWithCount(36)));
+        carried.set(3,new ItemStack(Items.IRON_SWORD));
+        carried.set(Inventory.SLOT_OFFHAND,new ItemStack(Items.SPYGLASS));
+        var original=InventorySnapshot.capture(carried).save();
+        var hit=certainHalf();
+        var rows=record.manifest(carried,hit,0);
+        assert rows.size()==1&&rows.get(0).selected()&&rows.get(0).added()==65&&rows.get(0).loss()==33;
+        var saved=record.plan(carried,hit,List.of(),0);
+        assert saved.saved()!=null&&saved.receipts().size()==1&&saved.receipts().get(0).count()==32;
+        assert inside(saved.items().get(1),0).getCount()==31&&inside(saved.items().get(2),0).getCount()==4;
+        for(int unqualified:new int[]{1,3,4}) {
+            assert !record.manifest(carried,hit,unqualified).get(0).selected();
+            var failed=record.plan(carried,hit,List.of(),unqualified);
+            assert failed.saved()==null&&failed.items().get(Inventory.SLOT_OFFHAND).getCount()==1;
+            assert inside(failed.items().get(2),0).getCount()==3;
+        }
+        assert InventorySnapshot.capture(carried).save().equals(original);
+        int max=1_073_741_823;
+        for(int i=0;i<4;i++)carried.set(i,new ItemStack(Items.STONE,max));
+        var huge=record.manifest(carried,hit,0).get(0);
+        assert huge.added()==4L*max&&huge.loss()==2L*max;
+        var result=record.plan(carried,hit,List.of(),0);
+        assert result.receipts().get(0).count()==huge.loss()-1;
+        assert result.items().stream().mapToLong(ItemStack::getCount).sum()==huge.added()-huge.loss()+1;
+        System.out.println("PASS customs groups: nested inventory delta, container excluded, reverse order and wide counts");
+    }
+    private static void coloredBoxes() {
+        var carried=new ArrayList<ItemStack>();
+        for(var color:net.minecraft.world.item.DyeColor.values()) {
+            var dyed=new ItemStack(net.minecraft.world.level.block.ShulkerBoxBlock.getBlockByColor(color));
+            dyed.setTag(box(new ItemStack(Items.GOLD_INGOT,3)).getTag());
+            carried.add(dyed);
+        }
+        var encoded=InventorySnapshot.capture(carried).save();
+        var original=encoded.copy();
+        var restored=InventorySnapshot.load(encoded);
+        encoded.getList("Items",10).getCompound(0).getCompound("tag").remove("BlockEntityTag");
+        assert restored.save().equals(original):"Decoded inventory must not retain input tags";
+        var half=restored.decay(InventorySnapshot.capture(List.of()),23L,1,.5);
+        assert half.receipts().size()==1&&half.receipts().get(0).count()==24;
+        for(int i=0;i<carried.size();i++) {
+            assert inside(half.items().get(i),0).getCount()==(i<8?3:0);
+            assert inside(carried.get(i),0).getCount()==3;
+        }
+        assert restored.save().equals(original):"Planning must preserve the loaded snapshot";
     }
     private static ItemStack box(ItemStack... items) {
         ItemStack box=new ItemStack(Items.SHULKER_BOX);ListTag entries=new ListTag();

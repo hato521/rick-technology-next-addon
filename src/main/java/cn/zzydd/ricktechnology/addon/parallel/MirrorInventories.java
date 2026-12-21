@@ -17,14 +17,23 @@ import java.util.*;
  * Container.getItem, machine callbacks or neighboring world state. Unknown/remote storage stays intact. */
 final class MirrorInventories {
     record Change(BlockEntity entity,CompoundTag data) {}
-    record Plan(List<Change> changes,int preserved) {}
+    record Plan(List<Change> changes,int preserved,int limitedRoots,long equipmentRemoved,long excessRemoved) {}
     private MirrorInventories() {}
 
     static Plan plan(ServerLevel level,List<BlockEntity> entities,boolean mirrored,
             UniverseOptions options,boolean base,long salt) {
-        var changes=new ArrayList<Change>();int preserved=0;
+        return plan(level,entities,mirrored,options,base,salt,null);
+    }
+    static Plan plan(ServerLevel level,List<BlockEntity> entities,boolean mirrored,
+            UniverseOptions options,boolean base,long salt,UniverseCatalog.Entry universe){
+        var changes=new ArrayList<Change>();int preserved=0,limitedRoots=0;
+        long equipmentRemoved=0,excessRemoved=0;
         for(var entity:entities) {
             if(entity==null)continue;
+            if(mirrored && entity instanceof cn.zzydd.mcmod.rick_technology.block.entity.GunCabinetEntity){
+                changes.add(new Change(entity,MirrorCabinets.prepare(level,entity,universe)));
+                continue;
+            }
             try {
                 CompoundTag data=entity.saveWithFullMetadata();
                 // Explicit addon ruin provenance exempts only its initial generated inventory.
@@ -38,18 +47,22 @@ final class MirrorInventories {
                 // player deposits never re-enter it. Other generated machine storage is unchanged.
                 if(!mirrored&&!(entity.getBlockState().getBlock() instanceof ChestBlock)
                         &&!(entity.getBlockState().getBlock() instanceof BarrelBlock))continue;
-                var views=LocalInventories.block(data,entity instanceof Container);
-                if(views.isEmpty()){preserved++;continue;}
                 // First publication proves a generated chest/barrel is natural. Legacy chunk
                 // evidence applies only to mirrored UNKNOWN storage; PLAYER is never downgraded.
                 if(!mirrored&&ContainerProvenance.decode(data.getByte(ContainerProvenance.KEY))==ContainerProvenance.Origin.UNKNOWN)
                     data.putByte(ContainerProvenance.KEY,(byte)ContainerProvenance.Origin.NATURAL.ordinal());
+                boolean containerBase=ContainerProvenance.base(data,base);
+                // MIRROR dimensions also contain freshly generated chunks. Only the actual
+                // copied PLAYER (or legacy base) inventory is in scope, never the dimension alone.
+                var stock=mirrored&&containerBase&&MirrorStock.supported(entity)?new MirrorStock():null;
+                var views=stock==null?LocalInventories.block(data,entity instanceof Container)
+                        :LocalInventories.vanillaBox(data);
+                if(views.isEmpty()){preserved++;continue;}
                 var items=new ArrayList<ItemStack>();
                 for(var view:views)items.addAll(view.items());
                 var random=new Random(salt^entity.getBlockPos().asLong()^0x41C64E6DL);
-                boolean containerBase=ContainerProvenance.base(data,base);
                 var result=ParallelLoot.reduce(items,options,containerBase,random,
-                    ParallelChunkRules.rewardContainer(entity),()->ParallelChunkRules.containerReward(random));
+                    ParallelChunkRules.rewardContainer(entity),()->ParallelChunkRules.containerReward(random),stock);
                 if(mirrored)for(var item:result.items())ParallelChunkRules.freshMirrorIdentity(item,random);
                 int offset=0;
                 for(var view:views) {
@@ -58,13 +71,18 @@ final class MirrorInventories {
                 }
                 data.remove("LootTable");data.remove("LootTableSeed");
                 changes.add(new Change(entity,data));
+                if(stock!=null){
+                    limitedRoots++;
+                    equipmentRemoved+=stock.equipmentRemoved();
+                    excessRemoved+=stock.excessRemoved();
+                }
             } catch(RuntimeException unsupportedInventory) {
                 // No live state has been changed. An unsupported serialization or nested item
                 // must not turn an otherwise loadable machine into an unavailable chunk.
                 preserved++;
             }
         }
-        return new Plan(List.copyOf(changes),preserved);
+        return new Plan(List.copyOf(changes),preserved,limitedRoots,equipmentRemoved,excessRemoved);
     }
 
 }

@@ -24,7 +24,7 @@ public final class UniverseTraitsTest {
             assert first.slotCount() == 3 : first;
             assert !first.description().isBlank();
         }
-        int nights = 0, thunder = 0, low = 0, doubled = 0, alternatives = 0, amplified = 0;
+        int nights = 0, thunder = 0, low = 0, high = 0, alternatives = 0, amplified = 0;
         for (int seed = 0; seed < 60000; seed++) {
             var theme = UniverseCatalog.Theme.values()[seed % 3];
             var traits = UniverseTraits.create(new UUID(7, seed), UniverseCatalog.Kind.DIFFERENT_SEED, theme, seed,
@@ -46,7 +46,7 @@ public final class UniverseTraitsTest {
                 }
             }
             if (traits.gravityMultiplier() == .5) low++;
-            if (traits.gravityMultiplier() == 2) doubled++;
+            if (traits.gravityMultiplier() == 1.2) high++;
             if (traits.preset() != UniverseTraits.Preset.DEFAULT) alternatives++;
             if (traits.preset() == UniverseTraits.Preset.AMPLIFIED) amplified++;
             if (seed < 500) assert traits.equals(UniverseTraits.load(traits.save()));
@@ -54,7 +54,7 @@ public final class UniverseTraitsTest {
         assert Math.abs(thunder / (double)nights - .10) < .015 : thunder + "/" + nights;
         assert Math.abs(alternatives / 60000.0 - .25) < .01;
         assert Math.abs(amplified / (double)alternatives - .5) < .02;
-        assert Math.abs(low / (double)(low + doubled) - .5) < .02;
+        assert Math.abs(low / (double)(low + high) - .5) < .02;
         for (var kind : List.of(UniverseCatalog.Kind.MIRROR, UniverseCatalog.Kind.SAME_SEED_FRESH))
             for (int seed = 0; seed < 1000; seed++)
                 assert UniverseTraits.create(id, kind, UniverseCatalog.Theme.PRISTINE, seed).preset() == UniverseTraits.Preset.DEFAULT;
@@ -67,12 +67,21 @@ public final class UniverseTraitsTest {
         assert restored.generation().macroRegionSize() == 2048;
         assert restored.generation().netherScrapChance() == .73;
         assert restored.floodHeight() == 80;
+        CompoundTag old = restored.save();
+        old.putString("gravity", "DOUBLE");
+        var heavy = UniverseTraits.load(old);
+        assert heavy.gravityMultiplier() == 1.2 && heavy.description().contains("高重力（1.2倍）");
+        assert heavy.save().equals(old) : "A legacy DOUBLE entry must keep its exact saved traits and weights";
+        old.putString("gravity", "LOW");
+        var light = UniverseTraits.load(old);
+        assert light.gravityMultiplier() == .5 && light.description().contains("低重力（0.5倍）");
+        assert light.save().equals(old);
         CompoundTag unknown = restored.save(); unknown.putInt("schema", 400);
         assert UniverseTraits.load(unknown).isLegacy() : "Do not redraw or interpret future schemas";
         CompoundTag corrupt = restored.save(); corrupt.putString("gravity", "UNRECOGNIZED");
         assert UniverseTraits.load(corrupt).isLegacy();
         System.out.println("PASS UniverseTraits: no registry bootstrap; 60000 slot/mutex samples; night thunder="
-            + thunder + "/" + nights + "; presets=" + alternatives + "; gravity low/double=" + low + "/" + doubled
+            + thunder + "/" + nights + "; presets=" + alternatives + "; gravity low/high=" + low + "/" + high
             + "; creation snapshots/NBT/legacy stable");
     }
 }

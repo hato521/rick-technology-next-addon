@@ -31,6 +31,7 @@ public final class UpgradeRegistry {
     public static final RegistryObject<Enchantment> OVERLOAD=ENCHANTMENTS.register("reagent_overload",OverloadEnchantment::new);
     public static final DeferredRegister<Codec<? extends IGlobalLootModifier>> LOOT=
         DeferredRegister.create(ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS,RickTechnologyAddon.ID);
+    public static final RegistryObject<Item> CUSTOMS_SEAL=ITEMS.register("customs_seal",CustomsSeal::new);
     public static final RegistryObject<Item> DICE=ITEMS.register(UpgradeKind.DICE.path,()->new UpgradeItem(UpgradeKind.DICE));
     public static final RegistryObject<Item> GREEN=ITEMS.register(UpgradeKind.GREEN_REAGENT.path,()->new UpgradeItem(UpgradeKind.GREEN_REAGENT));
     public static final RegistryObject<Item> YELLOW=ITEMS.register(UpgradeKind.YELLOW_REAGENT.path,()->new UpgradeItem(UpgradeKind.YELLOW_REAGENT));
@@ -48,6 +49,7 @@ public final class UpgradeRegistry {
         @net.minecraftforge.eventbus.api.SubscribeEvent public static void tab(net.minecraftforge.event.BuildCreativeModeTabContentsEvent event) {
             if(event.getTabKey().location().equals(new net.minecraft.resources.ResourceLocation("rick_technology","main"))) {
                 event.accept(GREEN);event.accept(YELLOW);event.accept(ANTI_CRUSH);event.accept(VOID);
+                event.accept(CUSTOMS_SEAL);
                 event.accept(DICE);event.accept(LETHAL);event.accept(INTERDIMENSIONAL_ANCHOR);
                 for(int level=1;level<=OverloadEnchantment.MAX_LEVEL;level++)
                     event.accept(EnchantedBookItem.createForEnchantment(new EnchantmentInstance(OVERLOAD.get(),level)));

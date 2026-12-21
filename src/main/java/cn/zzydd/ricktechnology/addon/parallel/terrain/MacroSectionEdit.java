@@ -43,7 +43,6 @@ public final class MacroSectionEdit {
     public int changedBlocks() { return changed.cardinality(); }
     public int destroyedEntities() { return destroyedEntities; }
     public int waterSeeds() { return waterSeeds; }
-    public BitSet changedPositions() { return (BitSet)changed.clone(); }
 
     /** Section palette must be acquired by the caller for the current contiguous batch. */
     public void set(int x, int y, int z, BlockState before, BlockState after) {
@@ -131,18 +130,18 @@ public final class MacroSectionEdit {
             waterSeeds++;
         }
     }
-    public CompletableFuture<Void> finishLighting() { return finishLighting(new BitSet()); }
-    public CompletableFuture<Void> finishLighting(BitSet earlierChanges) {
+    public CompletableFuture<Void> finishLighting() {
+        if (changed.isEmpty()) return CompletableFuture.completedFuture(null);
         BitSet snapshot = (BitSet)changed.clone();
-        snapshot.or(earlierChanges);
-        if (snapshot.isEmpty()) return CompletableFuture.completedFuture(null);
         if (level == null) throw new IllegalStateException("Native lighting requires a ServerLevel");
         var light = level.getChunkSource().getLightEngine();
         if (!(light instanceof MacroSectionLight batch))
             throw new IllegalStateException("ParallelMacroLightMixin is required before macro publication");
         chunk.setLightCorrect(false); chunk.setUnsaved(true);
         for (int section = 0; section < chunk.getSectionsCount(); section++) {
-            if (snapshot.nextSetBit(section * 4096) < 0 || snapshot.nextSetBit(section * 4096) >= (section + 1) * 4096) continue;
+            int first = snapshot.nextSetBit(section * 4096);
+            if (first < 0) break;
+            if (first >= (section + 1) * 4096) continue;
             light.updateSectionStatus(SectionPos.of(chunk.getPos(), chunk.getSectionYFromSectionIndex(section)),
                 chunk.getSection(section).hasOnlyAir());
         }

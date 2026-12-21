@@ -299,7 +299,7 @@ public final class UniverseRecoveryRuntimeProbe {
         },server).thenComposeAsync(value->{
             var chunk=(LevelChunk)value.left().orElseThrow(()->new AssertionError("Legacy pre-save marker is not evidence of a lost committed chunk: "+value));
             var chest=(ChestBlockEntity)chunk.getBlockEntity(pos);
-            require(chest.getItem(0).getCount()<=10,"Legacy incomplete initialization uses deterministic frozen loot rules");
+            MirrorPipelineRuntimeProbe.checkOrdinary64(id,pos,chest.getItem(0),Items.DIAMOND);
             require(((ChestBlockEntity)source.getBlockEntity(pos)).getItem(0).getCount()==64,"Legacy recovery does not change source");
             chest.setItem(0,new ItemStack(Items.DIAMOND,17));
             try {
@@ -322,8 +322,11 @@ public final class UniverseRecoveryRuntimeProbe {
                 UniverseCatalog.Theme.PRISTINE,UniverseCatalog.State.READY,false,false,0);
             var level=WorldMountAdapter.mount(server,id,entry.seed(),root,false,target->MirrorChunkPipeline.attach(target,entry,
                 UniverseOptions.DEFAULTS,root,new MirrorSourceCapture(server.overworld(),root),(pos,radius)->true));
-            return level.getChunkSource().getChunkFuture(at.x,at.z,ChunkStatus.FULL,true).thenAcceptAsync(value->{
+            return level.getChunkSource().getChunkFuture(at.x,at.z,ChunkStatus.FULL,true).thenComposeAsync(value->{
                 require(value.right().isPresent(),"A lost committed target must fail instead of replenishing its original snapshot");
+                // 拒绝中心区块时，邻块可能还在收尾。按正式卸载条件等待，不撤销其它任务。
+                return ParallelEndProbeSupport.until(server,"marker neighbor work",1200,()->!MirrorChunkPipeline.busy(level));
+            },server).thenRunAsync(()->{
                 try{WorldMountAdapter.close(server,id);}catch(Exception failure){throw new RuntimeException(failure);}
             },server);
         }catch(Exception failure){return CompletableFuture.failedFuture(failure);}

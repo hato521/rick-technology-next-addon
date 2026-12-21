@@ -37,7 +37,7 @@ public final class CitadelAccess {
         if (!isCitadel(target) || !(traveller.level() instanceof ServerLevel level)) return true;
         MinecraftServer server = level.getServer();
         return open(server) || traveller instanceof ServerPlayer player && player.hasPermissions(2)
-            && AddonConfig.settings().debug() && CitadelRecovery.get(server).allowsInspection();
+            && AddonConfig.settings().moreDebugInfo() && CitadelRecovery.get(server).allowsInspection();
     }
 
     public static boolean allowsPortal(Entity traveller, PortalEntity source) {

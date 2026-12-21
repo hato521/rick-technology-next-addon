@@ -186,14 +186,16 @@ public final class WeaponDamageRuntimeTest {
         var store=ServerRuntime.class.getDeclaredField("bindingStore");store.setAccessible(true);store.set(ServerRuntime.get(server),new BindingStore());
         var damage=new net.minecraft.core.MappedRegistry<DamageType>(net.minecraft.core.registries.Registries.DAMAGE_TYPE,com.mojang.serialization.Lifecycle.stable());
         net.minecraft.core.Registry.register(damage,cn.zzydd.mcmod.rick_technology.portal.ModDamageTypes.PORTAL_SEVERANCE,new DamageType("portal_severance",0));
+        net.minecraft.core.Registry.register(damage,WeaponDamage.WEAPON,new DamageType("rick_technology_addon.portal_weapon",0));
         damage.freeze();world.registries=new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(List.of(damage));
         var current=AddonConfig.class.getDeclaredField("current");current.setAccessible(true);Object previous=current.get(null);
         var config=Files.createTempFile("rtaddon-blast-", ".toml");
         try{
-            // single config, boss multiplier, ordinary middle/outer, boss center/middle/outer, boss execution thresholds.
-            double[][] cases={{.30,.4,60,30,60,24,12,12,7.2,3.6},{.25,.4,50,25,50,20,10,10,6,3},
-                {.40,.4,80,40,80,32,16,16,9.6,4.8},{.80,.4,160,80,100,40,20,20,12,6},
-                {.30,.6,60,30,90,36,18,18,10.8,5.4},{.05,0,10,5,50,20,10,10,6,3}};
+            // The fixture presents PLAYER for legacy PvP and WITHER for the ID-list boss branch.
+            // Last three entries check both sides of the former boss execution thresholds.
+            double[][] cases={{.30,.4,60,30,24,24,12,12,7.2,3.6},{.25,.4,50,25,20,20,10,10,6,3},
+                {.40,.4,80,40,32,32,16,16,9.6,4.8},{.80,.4,160,80,40,40,20,20,12,6},
+                {.30,.6,60,30,36,36,18,18,10.8,5.4},{.05,0,10,5,20,20,10,10,6,3}};
             for(double[] values:cases){
                 Files.writeString(config,"singleShotDamage = "+values[0]+"\nbossDamageMultiplier = "+values[1]+"\n");
                 var loaded=AddonConfigFile.read(config);assert loaded.failure()==null&&loaded.invalidKeys().isEmpty();current.set(null,loaded.settings());
@@ -206,17 +208,18 @@ public final class WeaponDamageRuntimeTest {
                     int[] bands={0,1,1,2,2,-1};
                     for(int i=0;i<distances.length;i++){
                         blastCheck(world,owner,target,distances[i],100,bands[i]<0?0:1,bands[i]<0?0:amounts[bands[i]]);
-                        if(bands[i]>=0)assert !target.execute&&!target.bypassMitigation:"Full-health blast is ordinary damage, including its extreme ordinary-center amount";
+                        if(bands[i]>=0)assert !target.execute&&!target.bypassMitigation:"A full-health hit uses the configured mitigation policy";
                     }
                     double[] thresholds=boss?new double[]{values[7],values[8],values[9]}:
                         new double[]{values[0]*100,values[0]*60,values[0]*30};
                     for(int band=boss?0:1;band<3;band++){
                         float threshold=(float)thresholds[band];double distance=new double[]{1,3,4}[band];
-                        blastCheck(world,owner,target,distance,Math.nextDown(threshold),1,Float.MAX_VALUE);
-                        assert target.execute&&target.bypassMitigation:"Execution bypasses absorption and mitigation";
+                        float low=boss?amounts[band]:Float.MAX_VALUE;
+                        blastCheck(world,owner,target,distance,Math.nextDown(threshold),1,low);
+                        assert target.execute==!boss&&target.bypassMitigation==!boss:"Only the player retains this execution threshold";
                         blastCheck(world,owner,target,distance,Math.nextUp(threshold),1,amounts[band]);
                         assert !target.execute&&!target.bypassMitigation:"The pre-hit execution threshold is distinct from ordinary damage";
-                        if(thresholds[band]==threshold)blastCheck(world,owner,target,distance,threshold,1,Float.MAX_VALUE);
+                        if(thresholds[band]==threshold)blastCheck(world,owner,target,distance,threshold,1,low);
                     }
                 }
             }
@@ -239,7 +242,7 @@ public final class WeaponDamageRuntimeTest {
                 target.laser=false;
             }
         }finally{current.set(null,previous);Files.deleteIfExists(config);ServerRuntime.stop(server);}
-        System.out.println("PASS actual blast routing with isolated world/hurt edges: six parsed single/boss configurations including both boss clamps; ordinary/boss middle=two singles, outer=one single, unchanged center damage; default boss execute 12/7.2/3.6%, custom thresholds, pre-hit execution boundaries, inclusive radii and outside refusal; source, absorption scope and invulnerability restoration");
+        System.out.println("PASS blast routing, six parsed configurations, boss clamps and finite 2/2/1 bands, PvP execution thresholds, inclusive radii, source, absorption scope and invulnerability restoration");
     }
     private static BlastTarget blastTarget(sun.misc.Unsafe unsafe,BlastWorld world,long id)throws Exception{
         BlastTarget target=(BlastTarget)unsafe.allocateInstance(BlastTarget.class);target.id=new UUID(0,id);target.world=world;

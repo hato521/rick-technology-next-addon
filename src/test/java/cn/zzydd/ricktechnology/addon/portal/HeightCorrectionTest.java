@@ -1,8 +1,8 @@
 package cn.zzydd.ricktechnology.addon.portal;
 
+import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.TicketedDestination;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
 import cn.zzydd.mcmod.rick_technology.portal.PortalPlacementService.Placement;
-import cn.zzydd.mcmod.rick_technology.portal.PortalStyle;
 import cn.zzydd.ricktechnology.addon.config.*;
 import cn.zzydd.ricktechnology.addon.server.HeightFeedback;
 import net.minecraft.core.BlockPos;
@@ -71,11 +71,10 @@ public final class HeightCorrectionTest {
                 original=new Placement(new Vec3(587.5,normal==Direction.UP?55.035:56.5,-149.5),normal);
                 var scope=new PortalHooks.Scope(player,ItemStack.EMPTY,new CompoundTag());
                 scope.metadata.putLong("startNanos",System.nanoTime()-10_000_000_000L);
-                scope.metadata.putInt("startTick",-200);
                 level.cache.column=null;level.cache.probes=0;column.reads=0;
                 // At the old hook location even an existing dimension can have no readable chunks.
                 assert PortalHooks.destination(level,target,original,scope).placement()==original;
-                HeightCorrection.prepare(scope,target,level,original,PortalStyle.YELLOW,true);
+                HeightCorrection.prepare(scope, target);
                 assert level.cache.probes==0&&column.reads==0:"Staging must not inspect cold terrain";
                 level.cache.column=column; // Native acquireChunkTickets has now finished.
                 var resolved=HeightCorrection.resolve(level,original,scope);
@@ -91,20 +90,28 @@ public final class HeightCorrectionTest {
             }
             var scope=new PortalHooks.Scope(player,ItemStack.EMPTY,new CompoundTag());
             for(String exemption:new String[]{"skipY","emergency"}) {
+                HeightCorrection.prepare(scope, target);
+                assert scope.heightTarget == target;
                 scope.metadata.putBoolean(exemption,true);
-                HeightCorrection.prepare(scope,target,null,original,PortalStyle.YELLOW,true);
-                assert scope.heightRequest==null;
+                HeightCorrection.prepare(scope, target);
+                assert scope.heightTarget == null;
                 scope.metadata.remove(exemption);
             }
-            HeightCorrection.prepare(scope,target,level,original,PortalStyle.YELLOW,true);
-            assert scope.heightRequest!=null;
+            var rejected = (TicketedDestination)unsafe.allocateInstance(TicketedDestination.class);
+            HeightCorrection.prepare(scope, target);
+            scope.foreignAccount = true;
+            try (var ignored = PortalHooks.enter(scope)) { NativePortalEvents.ticketed(rejected); }
+            assert rejected.rejected() && scope.heightTarget == null : "a rejected request cannot keep its height target";
+            scope.foreignAccount = false;
+            HeightCorrection.prepare(scope, target);
+            assert scope.heightTarget == target;
             var d=AddonConfigFile.DEFAULTS;
             config.set(null,new AddonConfigFile.Settings(true,d.maxBindingsPerPlayer(),d.ySearchMaxAttempts(),d.ySearchMaxTicks(),d.ySafeBlocks(),
                 d.emergencyChunkLoading(),d.pingTeleportSeconds(),d.pingBlockedBlocks(),d.emergencyOpenTicks(),d.emergencyFallMinHeight(),d.modules(),false));
             // A reload during native preparation disables an already staged search too.
             assert HeightCorrection.resolve(null,original,scope)==original;
-            HeightCorrection.prepare(scope,target,null,original,PortalStyle.YELLOW,true);
-            assert scope.heightRequest==null;
+            HeightCorrection.prepare(scope, target);
+            assert scope.heightTarget == null;
             assert "y_blocked".equals(HeightFeedback.key(false,false,"blocked"));
             assert HeightFeedback.key(false,true,"blocked")==null;
             HeightFeedback.clear();HeightFeedback.failed(null,"chunk_not_ready",136);HeightFeedback.flush();

@@ -2,6 +2,7 @@ package cn.zzydd.ricktechnology.addon.parallel;
 
 import cn.zzydd.ricktechnology.addon.Diagnostics;
 import cn.zzydd.ricktechnology.addon.citadel.CitadelAccess;
+import cn.zzydd.ricktechnology.addon.network.UniverseNetwork;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -30,6 +31,9 @@ public final class UniverseTransitions {
     public static void after(ServerPlayer original, ServerPlayer arrived, Attempt attempt) {
         if (attempt == null) return;
         if (!ACTIVE.remove(original, attempt)) return;
+        // Personal service travel confirms the actual destination registration before
+        // consuming its price. Never retire the trip on a failed join or recovery move.
+        if (cn.zzydd.mcmod.rick_technology.portal.PortalPairService.awaitingPersonalArrival(original)) return;
         if (arrived == null || attempt.from().equals(arrived.level().dimension().location())) return;
         // Entity's support-block cache contains coordinates from the departed world. Vanilla's
         // onGround setter clears it; the next normal movement recalculates destination support.
@@ -44,12 +48,14 @@ public final class UniverseTransitions {
                         attempt.departure(), external(arrived, attempt.from()));
         } else if (WorldMountAdapter.id(attempt.from()) != null && settlementPoint(arrived, arrived.level().dimension().location())) {
             var destination=arrived.level().dimension().location();
-            boolean returning=(NativeReturnPoints.nativeDimension(destination)||external(arrived, destination))&&ExpeditionService.active(arrived);
-            // Settlement retires its per-trip visit flags. Only confirm learning on a real, successful return.
-            boolean surveyed=returning && ExpeditionService.record(arrived).surveyed();
-            if(settle(arrived)&&returning){
-                cn.zzydd.ricktechnology.addon.advancement.AddonAdvancement.RETURN.award(arrived);
-                cn.zzydd.ricktechnology.addon.research.Research.returned(arrived,surveyed);
+            // 海关也接收三维资料。先取本次远征的凭据，结算会清账。登录、复活清账不走授点分支。
+            var trip=ExpeditionService.record(arrived);
+            boolean active=trip.active();
+            boolean home=NativeReturnPoints.nativeDimension(destination)||external(arrived,destination);
+            boolean surveyed=trip.surveyed();
+            if(settle(arrived)&&active){
+                if(home)cn.zzydd.ricktechnology.addon.advancement.AddonAdvancement.RETURN.award(arrived);
+                cn.zzydd.ricktechnology.addon.research.Research.returned(arrived,home,surveyed);
             }
         }
         // Linked: the last genuinely reached dimension completes this expedition criterion.
@@ -105,7 +111,8 @@ public final class UniverseTransitions {
     private static boolean settle(ServerPlayer player) {
         try {
             var result = ExpeditionService.settle(player, UniverseRuntime.options());
-            if (!result.receipts().isEmpty()) cn.zzydd.ricktechnology.addon.network.UniverseNetwork.decay(player, result.receipts());
+            if (result.saved()!=null) UniverseNetwork.toast(player, Component.translatable("message.rt.customs.saved",UniverseNetwork.noticeName(result.saved())), true);
+            if (!result.receipts().isEmpty()) UniverseNetwork.decay(player, result.receipts());
             return !result.skipped();
         } catch (RuntimeException failure) {
             ExpeditionService.abandon(player);

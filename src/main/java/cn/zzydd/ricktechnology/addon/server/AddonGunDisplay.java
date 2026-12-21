@@ -8,6 +8,7 @@ import cn.zzydd.ricktechnology.addon.Diagnostics;
 import cn.zzydd.ricktechnology.addon.RickTechnologyAddon;
 import cn.zzydd.ricktechnology.addon.emergency.EmergencyHeat;
 import cn.zzydd.ricktechnology.addon.parallel.UniverseCatalog;
+import cn.zzydd.ricktechnology.addon.phase.PhaseResearch;
 import cn.zzydd.ricktechnology.addon.upgrade.*;
 import cn.zzydd.ricktechnology.addon.weapon.WeaponMode;
 import cn.zzydd.ricktechnology.addon.weapon.WeaponService;
@@ -26,6 +27,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class AddonGunDisplay {
     public static final ResourceLocation HEAT=key("heat"), PING=key("ping"), ENTITY=key("entity"),
             MODE=key("mode"), ADDRESS=key("universe_address"), PORTAL=key("portal"), OVER_LIQ=key("over_liq");
+    public static final ResourceLocation REENTRY=key("phase_reentry"), RESCUE=key("phase_rescue");
     private record Jackpot(ItemStack gun,String value,long until) {}
     private static final Map<ServerPlayer,Jackpot> JACKPOTS=new WeakHashMap<>();
     public static void jackpot(ServerPlayer player,ItemStack gun,double bonus) {
@@ -65,6 +67,7 @@ public final class AddonGunDisplay {
         GunScreenOptions.register(MODE,"武器模式",3);
         GunScreenOptions.register(ADDRESS,"宇宙编号",3);
         GunScreenOptions.register(OVER_LIQ,"OVER LIQ · 超载液");
+        GunScreenOptions.register(RESCUE,"濒死相位冷却",2);
     }
     private static ResourceLocation key(String path) { return new ResourceLocation(RickTechnologyAddon.ID,path); }
     @SubscribeEvent public static void collect(GunDisplay event) {
@@ -105,6 +108,7 @@ public final class AddonGunDisplay {
         int over=ModuleOverload.active(gun);
         if (over>0) event.pages.put(OVER_LIQ,Page.value("OVER LIQ",Integer.toString(over)));
         if (!weapon) event.background.put(PORTAL,Page.text("PORTAL"));
+        PhaseResearch.collectTimers(event);
         var dimension=p.level().dimension().location();
         if (dimension.getNamespace().equals(RickTechnologyAddon.ID))
             UniverseCatalog.get(p.server).forDimension(dimension).filter(UniverseCatalog.Entry::exists)

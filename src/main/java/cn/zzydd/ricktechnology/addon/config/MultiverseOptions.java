@@ -18,6 +18,7 @@ public final class MultiverseOptions {
         boolean integer() { return fallback instanceof Integer; }
         boolean configurable() { return note != null; }
     }
+    private static final String GRAVITY_NOTE = "重力子项相对权重：Low 低重力（0.5倍）、Double 高重力（1.2倍），不覆盖实体基础属性";
     private static final Map<String, Spec> SPECS = definitions();
     public static final MultiverseOptions DEFAULTS = new MultiverseOptions(defaultValues());
     private final Map<String, Number> values;
@@ -176,7 +177,12 @@ public final class MultiverseOptions {
         Spec spec = SPECS.get(key);
         return spec != null && !spec.configurable();
     }
-    static String legacyNote(String key) { return fullNote(SPECS.get(key), true); }
+    static String legacyNote(String key) {
+        // ConfigPresentation compares the whole generated line. Never edit player-supplied notes or weights.
+        String note = fullNote(SPECS.get(key), true);
+        return key.startsWith("parallelGravity") ? note.replace(GRAVITY_NOTE,
+            "重力子项相对权重：Low半重力、Double双倍重力，不覆盖实体基础属性") : note;
+    }
     private static String fullNote(Spec spec, boolean includeTiming) {
         String range = spec.integer() ? (int)spec.min() + "～" + (int)spec.max()
             : spec.min() + "～" + spec.max();
@@ -252,7 +258,7 @@ public final class MultiverseOptions {
         weights(result, "Weather", "天气子项相对权重：Clear常晴、Rain绵雨", 0, "CLEAR", "RAIN");
         weights(result, "Moon", "固定月相相对权重：Full满月、New新月", 0, "FULL", "NEW");
         weights(result, "Visual", "视觉子项相对权重：Cyan冷青、Lilac淡紫、Amber浅琥珀、Green灰绿", 0, "CYAN", "LILAC", "AMBER", "GREEN");
-        weights(result, "Gravity", "重力子项相对权重：Low半重力、Double双倍重力，不覆盖实体基础属性", 0, "LOW", "DOUBLE");
+        weights(result, "Gravity", GRAVITY_NOTE, 0, "LOW", "DOUBLE");
         weights(result, "Preset", "替代预设相对权重：Amplified放大化、LargeBiomes巨型生物群系", 0, "AMPLIFIED", "LARGE_BIOMES");
         weights(result, "WarMacro", "战争地貌相对权重：Rift裂谷、Cut几何切割、Collapse塌陷", 0, "RIFT", "CUT", "COLLAPSE");
         weights(result, "DerelictMacro", "破败地貌相对权重：Crater陨石坑、Rift裂谷、Canopy林冠、Collapse塌陷、Flood淹没", 0,

@@ -1,5 +1,6 @@
 package cn.zzydd.ricktechnology.addon.client;
 
+import cn.zzydd.mcmod.rick_technology.api.GunMounts;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -14,9 +15,8 @@ import java.util.function.IntFunction;
  */
 public final class FailureSmokeGeometry {
     private FailureSmokeGeometry(){}
-    public static void render(Matrix4f matrix,Vector3f up,boolean yellow,double elapsed,IntFunction<VertexConsumer> buffers){
-        // The base owns the emitter. Only this .12-unit forward clearance follows item scale.
-        var muzzle=cn.zzydd.mcmod.rick_technology.api.GunMounts.of(yellow).muzzle();
+    public static void render(Matrix4f matrix,Vector3f up,GunMounts.Point muzzle,boolean yellow,double elapsed,IntFunction<VertexConsumer> buffers){
+        // Use the emitter of the model in this draw call. Only the .12-unit clearance follows item scale.
         Vector3f origin=new Vector3f(muzzle.x()-.12f,muzzle.y(),muzzle.z());
         matrix.transformPosition(origin);
         float red=yellow?1:.48f,green=yellow?.79f:.93f,blue=yellow?.24f:.54f;

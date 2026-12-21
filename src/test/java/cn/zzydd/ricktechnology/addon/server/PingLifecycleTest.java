@@ -1,7 +1,9 @@
 package cn.zzydd.ricktechnology.addon.server;
 
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
-import cn.zzydd.mcmod.rick_technology.portal.PortalPairService.OpenResult;
+import cn.zzydd.mcmod.rick_technology.api.PortalFire;
+import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.Requested;
+import net.minecraft.world.InteractionHand;
 import cn.zzydd.mcmod.rick_technology.portal.PortalPlacementService.Placement;
 import cn.zzydd.mcmod.rick_technology.portal.PortalStyle;
 import cn.zzydd.mcmod.rick_technology.history.PortalHistoryEntry;
@@ -21,77 +23,74 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.*;
 import java.nio.file.*;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
 
-/** Execute the actual callback wrapper without a game server. Reflection only constructs its private
- * shot fixture; it does not replace production methods or assert a complete Minecraft UI lifecycle.
- */
+/** Execute the actual intent and request boundaries with no world or network. */
 public final class PingLifecycleTest {
-    private static ThreadLocal<SelectionService.Shot> active;
-    private static Map<ItemStack,SelectionService.Shot> async;
-    private record Fixture(ItemStack gun,SelectionService.Shot shot) {}
-    @SuppressWarnings("unchecked")
     public static void main(String[] args)throws Exception {
         SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
-        var activeField=SelectionService.class.getDeclaredField("ACTIVE");activeField.setAccessible(true);
-        var asyncField=SelectionService.class.getDeclaredField("ASYNC");asyncField.setAccessible(true);
-        active=(ThreadLocal<SelectionService.Shot>)activeField.get(null);
-        async=(Map<ItemStack,SelectionService.Shot>)asyncField.get(null);
-        try {
-            Fixture f=fixture();active.set(f.shot());
-            assert SelectionService.open(f.gun(),ok->{throw new AssertionError();},cb->OpenResult.FAILED)==OpenResult.FAILED;
-            assert f.shot().addonBlockReason==null&&async.isEmpty():"Native FAILED must not manufacture an addon veto";
-            f=fixture();active.set(f.shot());
-            assert SelectionService.open(f.gun(),ok->{throw new AssertionError();},cb->OpenResult.OPENED)==OpenResult.OPENED;
-            assert f.shot().addonBlockReason==null&&async.isEmpty();
-            nativeAsyncFailure(false);nativeAsyncFailure(true);
-            f=fixture();active.set(f.shot());final Fixture syncVeto=f;
-            SelectionService.open(f.gun(),ok->{throw new AssertionError();},cb->{
-                SelectionService.pingCreationBlocked(new ItemStack(Items.STICK),"blocked");
-                assert syncVeto.shot().addonBlockReason==null:"A different gun cannot own the veto";
-                SelectionService.pingCreationBlocked(syncVeto.gun(),"unsafe_block");
-                SelectionService.pingCreationBlocked(syncVeto.gun(),"failed");
-                return OpenResult.FAILED;
-            });
-            assert f.shot().addonBlockReason.equals("unsafe_block")&&async.isEmpty();
-            f=fixture();active.set(f.shot());final Fixture delayedVeto=f;
-            var delayed=new AtomicReference<Consumer<Boolean>>();int[] calls={0};
-            SelectionService.open(f.gun(),ok->{
-                calls[0]++;assert !ok&&delayedVeto.shot().addonBlockReason.equals("unsafe_block");
-                assert !delayedVeto.shot().failureNotified:"Original callback must run before our feedback";
-            },cb->{delayed.set(cb);return OpenResult.PREPARING;});
-            active.remove();SelectionService.pingCreationBlocked(f.gun(),"unsafe_block");delayed.get().accept(false);
-            // This fixture's token has been superseded: no player/UI access or stale feedback is allowed.
-            assert calls[0]==1&&!f.shot().failureNotified&&f.shot().addonBlockReason==null&&async.isEmpty();
-            f=fixture();active.set(f.shot());RuntimeException failure=new RuntimeException("native open error");
-            try{SelectionService.open(f.gun(),ok->{},cb->{throw failure;});throw new AssertionError();}
-            catch(RuntimeException error){assert error==failure;}
-            assert async.isEmpty():"Exception must release async association";
-            verifyCaptureBoundary(PingService.class,"receive");
-            verifyCaptureBoundary(PingPlacement.class,"initial");
-            verifyOrientationScope();
-            AsyncIntentTest.verify();
-            cn.zzydd.ricktechnology.addon.portal.HeightCorrectionTest.verify();
-        } finally {active.remove();async.clear();}
-        String result="PASS ping lifecycle: native sync/async failure retains original feedback, addon-only veto reason, first cause and gun isolation, callback before addon feedback, superseded failure suppression, callback/open exceptions clean async state\n"
+        verifySource();
+        verifyCaptureBoundary(PingService.class,"receive");
+        verifyCaptureBoundary(PingPlacement.class,"initial");
+        verifyOrientationScope();
+        AsyncIntentTest.verify();
+        cn.zzydd.ricktechnology.addon.portal.HeightCorrectionTest.verify();
+        String result="PASS ping lifecycle: only the winning source may supply a seed or veto, same-address replacements lose old metadata, deferred and repeated offers do not advance the choice, emergency wins, automatic only fills an empty selection\n"
             +"PASS async intent: actual native identity ownership accepts hotbar/offhand moves and rejects copies; prefire still requires hand; continuation rejects panel changes, offline players and newer intents\n"
             +"PASS ping capture boundary: receive and initial-placement bytecode contain no geometry evaluation or chunk/block access\n"
             +"PASS orientation scope: native terminal normal survives point capture and deferred placement, actual mode/Y recorded in history, ordinary scopes unchanged, emergency preserves saved waypoint orientation\nPASS Y readiness: cold staging reads nothing; search after native terrain readiness, 10-second preparation excluded, bounded loaded terrain reads, native orientation retained, water unchanged, exemptions, disabled/reload-disabled searches and debug notices skip all world access";
         Files.writeString(Path.of("build/test-ping-lifecycle.result.txt"),result+"\n");System.out.println(result);
     }
-    private static void nativeAsyncFailure(boolean callbackThrows)throws Exception {
-        Fixture f=fixture();active.set(f.shot());var delayed=new AtomicReference<Consumer<Boolean>>();int[] calls={0};
-        RuntimeException failure=new RuntimeException("original callback error");
-        SelectionService.open(f.gun(),ok->{
-            calls[0]++;assert !ok&&f.shot().addonBlockReason==null:"Native callback failure must keep native feedback";
-            if(callbackThrows)throw failure;
-        },cb->{delayed.set(cb);return OpenResult.PREPARING;});
-        active.remove();assert async.get(f.gun())==f.shot();
-        try{delayed.get().accept(false);assert !callbackThrows;}
-        catch(RuntimeException error){assert callbackThrows&&error==failure;}
-        assert calls[0]==1&&async.isEmpty()&&f.shot().addonBlockReason==null&&!f.shot().failureNotified;
+
+    @SuppressWarnings("unchecked")
+    private static void verifySource()throws Exception {
+        var field=sun.misc.Unsafe.class.getDeclaredField("theUnsafe");field.setAccessible(true);
+        var player=(AsyncIntentTest.Player)((sun.misc.Unsafe)field.get(null)).allocateInstance(AsyncIntentTest.Player.class);
+        var gun=new ItemStack(Items.STICK);
+        var dimension=new ResourceLocation("minecraft","overworld");
+        var baseline=new PortalGunData.Target(0,64,0,dimension,false);
+        var target=new PortalGunData.Target(1,65,1,dimension,false);
+        var equal=new PortalGunData.Target(1,65,1,dimension,false);
+        var mark=new PingService.Mark(dimension,null,
+            new PingPlacement.Seed(new Vec3(1.2,65,1.7),Vec3.ZERO,Direction.NORTH),Long.MAX_VALUE,PortalFire.nextSequence());
+        var pending=new SelectionService.Pending(null,null,gun,baseline,true,1,100L,mark.trace(),mark.sequence(),mark);
+        var shot=new SelectionService.Shot(new SelectionService(null),
+            new SelectionBook.Token(new SelectionBook.Key(player.getUUID(),0),0,0),pending,player,target);
+        var intent=new PortalFire.Intent(player,gun,baseline);
+        var hand=InteractionHand.MAIN_HAND;
+        shot.offer(intent);
+        intent.offer(PortalFire.Kind.AUTOMATIC,Long.MAX_VALUE,baseline);
+        assert intent.target()==target;
+        var route=new PortalFire.Route(intent,hand);
+        assert !route.panel && route.source==shot;
+        var other=new PortalFire.Intent(player,gun.copy(),baseline);
+        shot.offer(other);
+        assert new PortalFire.Route(other,hand).panel:"A different gun cannot consume the mark";
+        Object newer=new Object();
+        intent.offer(PortalFire.Kind.EXPLICIT,PortalFire.nextSequence(),equal,newer);
+        shot.offer(intent);
+        var winning=new PortalFire.Route(intent,hand);
+        assert winning.source==newer && intent.target()==equal : "A late ping must not inherit a fresh timestamp";
+        var foreign=new Requested(player,gun,null,equal,hand,false,null,winning,true);
+        assert SelectionService.selected(foreign,equal)==null;
+        var foreignScope=PortalHooks.opening(foreign,equal);
+        assert !foreignScope.metadata.contains("ping") && foreignScope.boundEntity==null;
+        assert !SelectionService.suppressNativeFailure(foreign.source);
+        intent.offer(PortalFire.Kind.EMERGENCY,1,baseline,newer);
+        intent.offer(PortalFire.Kind.EXPLICIT,Long.MAX_VALUE,target,shot);
+        assert intent.emergency() && intent.target()==baseline;
+        var request=new Requested(player,gun,null,target,hand,false,null,route,true);
+        assert SelectionService.selected(request,target).pointPing()==mark;
+        assert PortalHooks.opening(request,target).metadata.contains("ping");
+        assert !PortalHooks.opening(request,baseline).metadata.contains("ping");
+        assert SelectionService.selected(request,baseline)==null;
+        var replaced=new Requested(player,gun,null,target,hand,false,null,route,false);
+        assert SelectionService.selected(replaced,target)==null;
+        var empty=new PortalFire.Intent(player,gun,null);
+        empty.offer(PortalFire.Kind.AUTOMATIC,1,target);
+        empty.offer(PortalFire.Kind.AUTOMATIC,2,baseline);
+        assert empty.target()==target && !new PortalFire.Route(empty,hand).panel;
     }
+
     private static void verifyOrientationScope() {
         var dimension=new ResourceLocation("minecraft","overworld");
         var seed=new PingPlacement.Seed(new Vec3(-16.125,64.25,-1.5),Vec3.ZERO,Direction.WEST);
@@ -127,18 +126,6 @@ public final class PingLifecycleTest {
             assert EmergencyService.target(pin).horizontal()==horizontal;
             assert EmergencyService.target(pin).y()==pin.y();
         }
-    }
-    private static Fixture fixture()throws Exception {
-        var service=new SelectionService(null);var gun=new ItemStack(Items.STICK);
-        var dimension=new ResourceLocation("minecraft","overworld");
-        var target=new PortalGunData.Target(0,64,0,dimension,false);
-        var mark=new PingService.Mark(dimension,null,new PingPlacement.Seed(Vec3.ZERO,Vec3.ZERO,Direction.NORTH),1);
-        var pendingClass=Class.forName(SelectionService.class.getName()+"$Pending");
-        var pendingConstructor=pendingClass.getDeclaredConstructors()[0];pendingConstructor.setAccessible(true);
-        Object pending=pendingConstructor.newInstance(null,null,gun,target,true,1,100L,1L,mark);
-        var constructor=SelectionService.Shot.class.getDeclaredConstructors()[0];constructor.setAccessible(true);
-        var stale=new SelectionBook.Token(new SelectionBook.Key(UUID.randomUUID(),0),1,0);
-        return new Fixture(gun,(SelectionService.Shot)constructor.newInstance(service,stale,pending,null,target));
     }
     private static void verifyCaptureBoundary(Class<?> type,String name)throws Exception {
         ClassNode node=new ClassNode();

@@ -23,6 +23,7 @@ package cn.zzydd.ricktechnology.addon.network;
 
 import cn.zzydd.ricktechnology.addon.RickTechnologyAddon;
 import cn.zzydd.ricktechnology.addon.prime.PrimeInvitation;
+import cn.zzydd.ricktechnology.addon.phase.PhaseSpeedSample;
 import cn.zzydd.ricktechnology.addon.core.Availability;
 import cn.zzydd.ricktechnology.addon.server.ServerRuntime;
 import cn.zzydd.ricktechnology.addon.portal.EmergencyFall;
@@ -45,8 +46,8 @@ import java.util.function.*;
 
 /** Wire-only layer. Every message has a direction, bounds, and main-thread dispatch. */
 public final class AddonNetwork {
-    // The two universal module IDs and installed flags require the corresponding client inventory layout.
-    public static final String PROTOCOL = "45";
+    // 56 is an owner-only speed clock. Older clients predict the fixed slowdown.
+    public static final String PROTOCOL = "51";
     public record CitadelAvailability(boolean open) {}
     private static SimpleChannel channel;
     private static Consumer<Object> clientReceiver = ignored -> {};
@@ -92,6 +93,16 @@ public final class AddonNetwork {
     public record WeaponMode(int menuId,int hand,int direction,long window) {
         public WeaponMode(int menuId,int hand,int direction) {
             this(menuId,hand,direction,cn.zzydd.ricktechnology.addon.holiday.Holidays.aprilToken());
+        }
+    }
+    /** Server decisions only. The client never infers a cue from gun display refreshes. */
+    public enum OwnerCue {
+        REENTRY, RESCUE, REFLEX, FULL_HEAT;
+        public void notifyOwner(ServerPlayer player) {
+            if (channel == null) return;
+            send(player, this);
+            cn.zzydd.ricktechnology.addon.Diagnostics.debug("OWNER_CUE","owner",player.getUUID(),"cue",this,
+                    "tick",player.server.overworld().getGameTime());
         }
     }
     public record WeaponFiring(UUID owner,boolean active){}
@@ -301,6 +312,12 @@ public final class AddonNetwork {
             NetworkDirection.PLAY_TO_CLIENT,(p,s)->clientReceiver.accept(p));
         WheelPackets.register(message -> clientReceiver.accept(message));
         ResearchPackets.register(message -> clientReceiver.accept(message));
+        CustomsPackets.register(message -> clientReceiver.accept(message));
+        FieldPassagePackets.register(message -> clientReceiver.accept(message));
+        register(56,PhaseSpeedSample.class,PhaseSpeedSample::write,PhaseSpeedSample::read,
+                NetworkDirection.PLAY_TO_CLIENT,(sample,s)->clientReceiver.accept(sample));
+        register(55,OwnerCue.class,(cue,b)->b.writeEnum(cue),b->b.readEnum(OwnerCue.class),
+                NetworkDirection.PLAY_TO_CLIENT,(cue,s)->clientReceiver.accept(cue));
         register(44,cn.zzydd.ricktechnology.addon.holiday.Holidays.Window.class,(p,b)->{b.writeEnum(p.holiday());b.writeLong(p.token());},
             b->new cn.zzydd.ricktechnology.addon.holiday.Holidays.Window(b.readEnum(cn.zzydd.ricktechnology.addon.holiday.Holiday.class),b.readLong()),
             NetworkDirection.PLAY_TO_CLIENT,(p,s)->clientReceiver.accept(p));

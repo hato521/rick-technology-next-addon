@@ -80,7 +80,7 @@ public final class Beta5ResourcesRuntimeProbe {
             try{
                 var target=(Container)chunk.getBlockEntity(PLAYER);var saved=new CompoundTag();
                 int diamonds=count(target,Items.DIAMOND),iron=count(target,Items.IRON_INGOT);
-                require((diamonds==19||diamonds==20)&&(iron==19||iron==20),"Mirror PLAYER 64 each keeps about 30%, never a whole-box gate");
+                require(diamonds==8&&(iron==19||iron==20),"Mirror PLAYER stock caps diamonds after normal retention and leaves ordinary iron uncapped");
                 require(count((Container)chunk.getBlockEntity(UNCAPPED),Items.IRON_INGOT)==96,"PLAYER 320 iron keeps 96 without natural cap");
                 saved.putInt("diamonds",diamonds);saved.putInt("iron",iron);
                 int survived=0;

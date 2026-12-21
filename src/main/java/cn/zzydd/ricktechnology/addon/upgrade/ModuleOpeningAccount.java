@@ -6,6 +6,10 @@ import cn.zzydd.ricktechnology.addon.Diagnostics;
 import cn.zzydd.mcmod.rick_technology.item.gun.*;
 import cn.zzydd.ricktechnology.addon.config.AddonConfig;
 import cn.zzydd.ricktechnology.addon.portal.PortalHooks;
+import cn.zzydd.ricktechnology.addon.emergency.EmergencyHeat;
+import cn.zzydd.ricktechnology.addon.server.RefundService;
+import cn.zzydd.ricktechnology.addon.parallel.UniverseTravel;
+import cn.zzydd.ricktechnology.addon.weapon.PortalWeaponService;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import java.util.Map;
@@ -37,7 +41,24 @@ public enum ModuleOpeningAccount implements PortalLifecycle.Account {
                 || ((cn.zzydd.ricktechnology.addon.compat.CooldownAccess)cooldowns).rtaddon$isBlast(gun.getItem()))
                 ? PortalLifecycle.ScreenBlock.ACTION_COOLDOWN : PortalLifecycle.ScreenBlock.UNAVAILABLE;
     }
-    public PortalLifecycle.Receipt debit(PortalLifecycle.Requested request) { return debit(request.stack); }
+    /** TicketedDestination 和实体加入回调都可能移动物品或改变余额。失败交回本体撤门。 */
+    @Override public boolean canCommit(PortalLifecycle.Requested request) {
+        var scope = PortalHooks.active();
+        return scope != null && scope.player == request.player && scope.gun == request.stack
+            && request.id.equals(scope.pair) && scope.debit == null && !scope.foreignAccount
+            && scope.metadata.hasUUID(UpgradePortals.GUN)
+            && request.stack.hasTag() && request.stack.getTag().hasUUID(RefundService.GUN_ID)
+            && scope.metadata.getUUID(UpgradePortals.GUN).equals(request.stack.getTag().getUUID(RefundService.GUN_ID))
+            && PortalWeaponService.pendingAllowed(scope)
+            && UniverseTravel.canCommit(request, scope)
+            && UpgradePower.canPayForShot(request.stack);
+    }
+    public PortalLifecycle.Receipt debit(PortalLifecycle.Requested request) {
+        var scope = PortalHooks.active();
+        var receipt = debit(request.stack);
+        if (scope != null && scope.gun == request.stack) scope.debit = receipt;
+        return receipt;
+    }
     public PortalLifecycle.Receipt debit(ItemStack stack) {
         var tier = ((PortalGunItem)stack.getItem()).tier();
         var scope = PortalHooks.active();
@@ -48,6 +69,15 @@ public enum ModuleOpeningAccount implements PortalLifecycle.Account {
         }
         boolean fuelPowered = UpgradePower.chargingWithFluid(stack);
         int cost = Math.max(1, UpgradePower.chargingFluidCost(stack));
+        if (scope != null && scope.gun == stack && scope.metadata.getBoolean("emergency")) {
+            // 选枪只核底价。真实提交才取当前持有者的整层热量，零头不参与，代偿也只加一次。
+            int extra = EmergencyHeat.surcharge(scope.player, stack);
+            if (extra > 0) {
+                scope.emergencyQuote = cost + extra;
+                cost = Math.min(PortalFluidBilling.availableWhole(stack), scope.emergencyQuote);
+                if (fuelPowered) scope.fuelCost = cost;
+            }
+        }
         var fluid = java.util.Objects.requireNonNull(PortalFluidBilling.debitWhole(stack, cost),
                 "Portal charge no longer covered by its selected account");
         if (!fuelPowered) {

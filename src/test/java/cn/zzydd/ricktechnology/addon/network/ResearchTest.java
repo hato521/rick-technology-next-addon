@@ -27,6 +27,12 @@ public final class ResearchTest {
         for(int mask=0;mask<8;mask++){
             Study start=Study.EMPTY.earn(mask);
             assert start.equals(start.earn(mask));
+            for(int route=0;route<4;route++){
+                int awards=Study.returnAwards((route&1)!=0,(route&2)!=0);
+                int expected=switch(route){case 0->0;case 1->Study.RETURN;case 2->Study.SURVEY;default->Study.RETURN|Study.SURVEY;};
+                Study once=start.earn(awards);
+                assert once.earned()==(mask|expected) && once.equals(once.earn(awards));
+            }
             assert start.equals(start.choose(3,1))&&start.equals(start.choose(-1,2));
             for(int choice=0;choice<27;choice++){
                 Study current=start;

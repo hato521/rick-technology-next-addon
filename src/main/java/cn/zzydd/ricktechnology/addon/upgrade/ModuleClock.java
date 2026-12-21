@@ -214,7 +214,7 @@ public final class ModuleClock {
                     "fluid",PortalGunData.fluid(gun),"baseAdded",filled.base(),"overloadAdded",filled.overload(),
                     "overload",ModuleOverload.stored(gun),"overloadCapacity",ModuleOverload.capacity(gun,options),"energyAdded",0);
                 var settings=AddonConfig.settings();
-                if(options.showRefillNotice(added,settings.debug()))AddonNetwork.send(player,new AddonNetwork.ModuleRefilled(added));
+                if(options.showRefillNotice(added,settings.moreDebugInfo()))AddonNetwork.send(player,new AddonNetwork.ModuleRefilled(added));
                 wanted=readPeriod(job,gun,options);
             }
             if(job.plan.cycleEnd()<=now) {

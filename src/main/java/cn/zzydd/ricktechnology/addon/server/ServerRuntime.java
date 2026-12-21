@@ -202,7 +202,9 @@ public final class ServerRuntime {
             return;
         }
         EntityIdentity.mark(target); // A rejected binding does not write identity data to the target.
-        observe(target); message(player,"bound"); sendSnapshot(player,true);
+        observe(target);
+        message(player, target instanceof net.minecraft.world.entity.player.Player ? "bound_player" : "bound_entity");
+        sendSnapshot(player,true);
         Diagnostics.info("BOUND","owner",player.getUUID(),"binding",id,"entity",targetId);
     }
     private void rejectBinding(ServerPlayer player,AddonNetwork.BindRejection reason) {

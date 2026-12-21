@@ -23,7 +23,8 @@ public final class UniverseGravity {
     /** Testable without constructing a Level or starting a Forge registry. Returns whether this changed anything. */
     public static boolean apply(AttributeInstance attribute, double multiplier) {
         if (attribute == null) return false;
-        if (multiplier != .5 && multiplier != 1 && multiplier != 2)
+        if (multiplier != UniverseTraits.Gravity.LOW.multiplier() && multiplier != 1
+                && multiplier != UniverseTraits.Gravity.DOUBLE.multiplier())
             throw new IllegalArgumentException("Unsupported universe gravity multiplier");
         AttributeModifier current = attribute.getModifier(MODIFIER_ID);
         double amount = multiplier - 1;

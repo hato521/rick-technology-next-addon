@@ -5,6 +5,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.storage.ChunkSerializer;
+import net.minecraft.world.level.chunk.storage.IOWorker;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -23,6 +25,15 @@ final class RecoveryIo {
     private static final Pattern REGION_FILE = Pattern.compile("r\\.(-?\\d+)\\.(-?\\d+)\\.mca");
     private static final TicketType<ChunkPos> TICKET = TicketType.create("rtaddon_citadel_recovery",
         Comparator.comparingLong(ChunkPos::toLong));
+
+    // Snapshot on the server thread. The region worker only receives detached NBT.
+    static CompletableFuture<Void> save(ServerLevel city, LevelChunk chunk) {
+        if (!(city.getChunkSource().chunkScanner() instanceof IOWorker storage)) {
+            throw new IllegalStateException("Citadel world lacks its native region worker");
+        }
+        return storage.store(chunk.getPos(), ChunkSerializer.write(city, chunk))
+            .thenCompose(ignored -> storage.synchronize(true));
+    }
 
     static CompletableFuture<LinkedHashSet<Long>> inventory(Path cityFolder) {
         return CompletableFuture.supplyAsync(() -> {

@@ -167,36 +167,44 @@ public final class UniverseTravelRuntimeProbe {
         anchor(fixture.nether, waiting); // Disposable safe waiting pad, outside the real portal frame.
         player.teleportTo(fixture.nether, waiting.getX() + .5, waiting.getY() + 1, waiting.getZ() + .5, 0, 0);
         return await(fixture.server, new BooleanSupplier() {
-            boolean started;
+            long returnRequest;
             int contacts;
             boolean reentered;
             long nanos;
             int observations;
             @Override public boolean getAsBoolean() {
                 fixture.connection.acknowledgeTeleport();
+                // Native portal time can survive the outward trip. Count the actual wait packets,
+                // not our simulated contacts, and allow both packets between two observations.
+                var waits = fixture.connection.waits;
+                require(waits.size() <= before + 2, "Unexpected extra return loading packet");
+                if (returnRequest == 0 && waits.size() > before) {
+                    var begin = waits.get(before);
+                    require(reentered && begin.waiting(), "Return preparation starts its own loading screen");
+                    returnRequest = begin.request();
+                    nanos = System.nanoTime();
+                    System.out.println("BETA8_NETHER_RETURN_BEGIN request=" + returnRequest + " contacts=" + contacts);
+                }
                 if (++observations % 200 == 0) System.out.println("BETA8_RETURN_STATE cooldown=" +
-                    player.getPortalCooldown() + " contacts=" + contacts + " started=" + started + " pos=" + player.position());
-                if (started && player.level() == fixture.overworld) {
-                    if (fixture.connection.waits.size() < before + 2) return false;
-                    require(!fixture.connection.waits.get(before + 1).waiting(), "Return request closes its own loading screen");
+                    player.getPortalCooldown() + " contacts=" + contacts + " request=" + returnRequest + " pos=" + player.position());
+                if (returnRequest != 0 && player.level() == fixture.overworld) {
+                    if (waits.size() < before + 2) return false;
+                    var end = waits.get(before + 1);
+                    require(!end.waiting() && end.request() == returnRequest, "Return request closes its own loading screen");
                     require(ExpeditionService.active(player), "Same-universe Nether return does not settle expedition");
-                    System.out.println("BETA8_NETHER_RETURN_PASS elapsedMs=" + (System.nanoTime() - nanos) / 1_000_000);
+                    System.out.println("BETA8_NETHER_RETURN_PASS elapsedMs=" + (System.nanoTime() - nanos) / 1_000_000
+                            + " request=" + returnRequest);
                     return true;
                 }
                 require(player.level() == fixture.nether, "Return stays in source until actual transfer");
-                if (started) return false;
+                if (returnRequest != 0) return false;
                 if (player.isOnPortalCooldown()) { player.cooldownTick(); return false; }
                 if (!reentered) {
                     player.teleportTo(fixture.nether, entrance.getX() + .5, entrance.getY(), entrance.getZ() + .5, 0, 0);
                     reentered = true;
                 }
                 player.portalTick(entrance);
-                if (++contacts > player.getPortalWaitTime()) {
-                    started = true; nanos = System.nanoTime();
-                    require(fixture.connection.waits.size() == before + 1, "Return preparation starts early loading packet");
-                    System.out.println("BETA8_NETHER_RETURN_BEGIN target=" +
-                        UniversePortals.targetPosition(player, fixture.overworld, UniverseDimension.OVERWORLD, false));
-                }
+                contacts++;
                 return false;
             }
         }, "Real Nether-to-Overworld return").orTimeout(120, java.util.concurrent.TimeUnit.SECONDS);

@@ -26,11 +26,45 @@ public final class AdministratorOptionsTest {
             reject(file,Map.of("voidBaseUsesPerSecond","1.001"));
             reject(file,Map.of("moduleRefillMin","2.5"));
             reject(file,Map.of("debug","1"));
+            reject(file,Map.of("moreDebugInfo","1"));
             var finalValues=AddonConfigFile.read(file).settings();
             assert finalValues.universe().maxRetained()==16&&finalValues.modules().refillMax()==2;
             AdministratorOptions.apply(file,Map.of("parallelMaxRetained","5","parallelMaxMounted","5"));
-            System.out.println("GEAR_ADMIN_PASS merge=separate-and-same disabled=preserved fileComment=preserved invalidGroups=atomic equalLimits=accepted");
+            AdministratorOptions.apply(file,Map.of("voidBoostPercent","40","voidBoostSeconds","8",
+                    "voidSlowPercent","0","voidSlowSeconds","0","voidWallSlowPercent","0"));
+            assert AddonConfigFile.read(file).settings().voidPhase().speed().equals(new PhaseSpeed(40,8,0,0,0));
+            reject(file,Map.of("voidBoostSeconds","1.5"));
+            reject(file,Map.of("voidSlowPercent","-20"));
+            reject(file,Map.of("voidWallSlowPercent","101"));
+            rootEdits(file);
+            System.out.println("PASS GEAR_ADMIN_PASS phase-speed=edit-and-reject merge=separate-and-same disabled=preserved fileComment=preserved invalidGroups=atomic equalLimits=accepted");
         }finally{Files.deleteIfExists(file);Files.deleteIfExists(dir);}
+    }
+    private static void rootEdits(Path file)throws Exception{
+        // A decoy can even contain the exact requested value. No silent success or partial multi-edit.
+        for(String block:new String[]{"memo = '''\nmoduleRefillMax = 9\n[pretend]\n'''\n",
+                "comments = [\"\"\"\nmoduleRefillMax = 8\n\"\"\"]\n",""}){
+            String intro="\ufeff"+block+"\"moduleRefillM\\u0061x\" = 4  # real\n";
+            String suffix="[[owner]]\nmoduleRefillMax = 31\nparallelDecayLoss = 0.67\n";
+            String old=(intro+suffix).replace("\n","\r\n");
+            Files.writeString(file,old);
+            Map<String,String> edits=Map.of("moduleRefillMax","9","parallelDecayLoss","22.25");
+            AdministratorOptions.apply(file,edits);
+            String after=(intro.replace(" = 4  # real"," = 9  # real")+"parallelDecayLoss = 0.2225\n"+suffix).replace("\n","\r\n");
+            assert Files.readString(file).equals(after);
+            AdministratorOptions.apply(file,edits);
+            assert Files.readString(file).equals(after);
+            var state=AddonConfigFile.read(file).settings();
+            assert state.modules().refillMax()==9&&state.universe().decayLoss()==.2225;
+        }
+        String bad="moduleRefillMax = [1,2]\n[owner]\nx = 1\n";
+        Files.writeString(file,bad);
+        try{
+            AdministratorOptions.apply(file,Map.of("moduleRefillMax","9","parallelDecayLoss","22.25"));
+            throw new AssertionError("unsafe edit accepted");
+        }catch(java.io.IOException expected){assert Files.readString(file).equals(bad);}
+        assert !AddonConfigFile.writeNumbersIfUnchanged(file,"moduleRefillMax = 7\n",Map.of("moduleRefillMax","9"));
+        assert Files.readString(file).equals(bad);
     }
     private static void reject(Path path,Map<String,String> values)throws Exception{
         try{AdministratorOptions.apply(path,values);}

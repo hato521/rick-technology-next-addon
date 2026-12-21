@@ -1,7 +1,7 @@
 package cn.zzydd.ricktechnology.addon.client;
 
-import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
-import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunTier;
+import cn.zzydd.mcmod.rick_technology.client.api.GunClientModels;
+import cn.zzydd.mcmod.rick_technology.client.api.GunModelDefinition;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
 import cn.zzydd.ricktechnology.addon.RickTechnologyAddon;
 import cn.zzydd.ricktechnology.addon.phase.VoidState;
@@ -33,6 +33,7 @@ public final class GunSpin {
     private static LocalPlayer owner;
     private static ClientLevel level;
     private static ItemStack expected=ItemStack.EMPTY;
+    private static GunModelDefinition definition;
     private static int selected=-1,settle,deadline,interruptTick=Integer.MIN_VALUE;
     private static boolean awaitingSwap,playing;
     private static float started=Float.NaN,handTime=Float.NaN;
@@ -61,14 +62,15 @@ public final class GunSpin {
         clear();
         if(mc.player!=owner||mc.level!=level||!GunSpinPunchy.available()||!eligible(incoming)
                 ||!visible(mc)||interruptTick==owner.tickCount)return;
-        selected=slot();expected=incoming.copy();awaitingSwap=swap;
+        selected=slot();expected=incoming.copy();definition=GunClientModels.resolve(incoming);awaitingSwap=swap;
         settle=owner.tickCount+2;deadline=owner.tickCount+25;
     }
     private static boolean eligible(ItemStack stack){
         return ModuleStore.supported(stack)&&(!ModuleStore.lethalActive(stack)||PortalWeaponService.mode(stack));
     }
     private static boolean same(ItemStack rendered){
-        if(expected.getItem()!=rendered.getItem())return false;
+        // A different shell can be installed on the same UUID. Its pivot and Punchy matrix are new.
+        if(expected.getItem()!=rendered.getItem()||GunClientModels.resolve(rendered)!=definition)return false;
         // An assigned physical ID survives server stack replacement, heat and liquid updates.
         var before=expected.getTag();
         if(before!=null&&before.hasUUID(RefundService.GUN_ID)){
@@ -87,7 +89,7 @@ public final class GunSpin {
     }
     private static void clear(){
         claimed=false;savedArm=false;
-        selected=-1;expected=ItemStack.EMPTY;awaitingSwap=false;playing=false;started=Float.NaN;
+        selected=-1;expected=ItemStack.EMPTY;definition=null;awaitingSwap=false;playing=false;started=Float.NaN;
     }
     public static void interrupt(){
         GunInspection.cancel();
@@ -123,7 +125,7 @@ public final class GunSpin {
         int chance=UpgradeGear.spinChance();
         if(ThreadLocalRandom.current().nextInt(100)>=chance){clear();return;}
         playing=true;deadline=tick+12;
-        Diagnostics.debug("GUN_SPIN_START","slot",selected,"chance",chance,"gun",gun.getItem());
+        Diagnostics.debug("GUN_SPIN_START","slot",selected,"chance",chance,"gun",gun.getItem(),"model",definition.id());
     }
     public interface EquipHeight { float rtaddon$mainHeight(float partial); }
 
@@ -138,7 +140,7 @@ public final class GunSpin {
     public static void leaveHandPass(float previous){handTime=previous;}
 
     static boolean claimsHand(Object player,boolean mainHand){
-        return claimed&&playing&&mainHand&&player==owner;
+        return claimed&&playing&&mainHand&&player==owner&&same(owner.getMainHandItem());
     }
     public static void transform(ItemStack stack,ItemDisplayContext context,PoseStack pose,MultiBufferSource buffers,int light){
         if(!playing||!Float.isFinite(handTime))return;
@@ -148,7 +150,6 @@ public final class GunSpin {
         if(!thisHand||!same(stack)||!eligible(stack))return;
         if(!visible(Minecraft.getInstance())||selected!=slot()||!eligible(owner.getMainHandItem())
                 ||!same(owner.getMainHandItem())){clear();return;}
-        boolean yellow=((PortalGunItem)stack.getItem()).tier()==PortalGunTier.EVIL_MORTY;
         // Capture Punchy's live item and skin pose before giving this main hand to the native pass.
         if(GunSpinPunchy.present()&&!claimed&&Float.isNaN(started)&&GunSpinPunchy.ownsMainHand()){
             hostGun.set(pose.last().pose());
@@ -163,11 +164,10 @@ public final class GunSpin {
         if(context==ItemDisplayContext.THIRD_PERSON_LEFT_HAND||context==ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)return;
         if(Float.isNaN(started)){
             started=handTime;
-            GunSpinPose.offset(pose,right,yellow,lift);
-            Diagnostics.debug("GUN_SPIN_DRAW","slot",selected,"side",owner.getMainArm(),"gun",stack.getItem(),"context",context);
+            Diagnostics.debug("GUN_SPIN_DRAW","slot",selected,"side",owner.getMainArm(),"gun",stack.getItem(),"model",definition.id(),"context",context);
         }
         float age=handTime-started;
         if(age>=GunSpinPose.END){clear();return;}
-        GunSpinPose.apply(pose,owner,right,yellow,age,lift,buffers,light,claimed?hostGun:null,claimed&&savedArm?hostArm:null);
+        GunSpinPose.apply(pose,owner,right,definition,age,lift,buffers,light,claimed?hostGun:null,claimed&&savedArm?hostArm:null);
     }
 }

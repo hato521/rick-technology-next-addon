@@ -31,6 +31,9 @@ public final class UniverseScreen extends ScrollListScreen {
     private int left,top,panelWidth,panelHeight,listY,capacity;
     private boolean windowPending;
     private long requested;
+    private int openingRate;
+    private OpeningPreview preview;
+    private final java.util.List<Runnable> priceHints=new java.util.ArrayList<>();
     private static long requestCounter;
     static long nextRequest() { return ++requestCounter; }
     private final DeleteConfirmation<UUID> shareConfirmation = new DeleteConfirmation<>();
@@ -48,13 +51,15 @@ public final class UniverseScreen extends ScrollListScreen {
     private void build() {
         String typed=address==null?"":address.getValue();
         boolean focusAddress=address!=null&&address.isFocused(), focusSeed=seed!=null&&seed.isFocused();
+        priceHints.clear();
+        preview=OpeningPreview.read(parent.getMenu(),openingRate);
         clearListWidgets();clearWidgets();
         frame=parent.childConsole(this,label("title"),this::addRenderableWidget);
         left=frame.bodyX;top=frame.top+26;panelWidth=frame.bodyWidth;panelHeight=frame.height-28;
         int x=left+8, right=left+panelWidth-8;
         int headerY=top+6;
         int discoverWidth=Math.min(86,(right-x)/3), findWidth=Math.min(51,(right-x)/4);
-        requireAnchor(button("same",x,headerY,discoverWidth,()->discover(false)));
+        discoveryButton("same",x,headerY,discoverWidth,false);
         address=GlassControls.field(font,x+discoverWidth+4,headerY,right-x-discoverWidth-findWidth-8,18,label("address"));
         address.setMaxLength(64);address.setValue(typed);address.setHint(label("address"));
         address.setTooltip(Tooltip.create(label("address_tip")));addRenderableWidget(address);
@@ -65,7 +70,7 @@ public final class UniverseScreen extends ScrollListScreen {
         int tabY=headerY+22;
         if(parent.portalGunTier()==PortalGunTier.EVIL_MORTY) {
             String seedValue=seed==null?"":seed.getValue();
-            requireAnchor(button("different",x,tabY,discoverWidth,()->discover(true)));
+            discoveryButton("different",x,tabY,discoverWidth,true);
             seed=GlassControls.field(font,x+discoverWidth+4,tabY,right-x-discoverWidth-4,18,label("seed"));
             seed.setMaxLength(128);seed.setValue(seedValue);seed.setHint(label("seed"));addRenderableWidget(seed);
             if(focusSeed)setFocused(seed);
@@ -96,7 +101,8 @@ public final class UniverseScreen extends ScrollListScreen {
             if(management) {
                 Component caption=rowCaption(row);
                 var name=new StringWidget(x,rowY,width,18,caption,font).alignLeft();
-                if(administrator)name.setTooltip(Tooltip.create(caption.copy().append("\n").append(rowDetails(row))));
+                if(administrator)rowHint(name,row,()->caption.copy().append("\n").append(rowDetails(row)));
+                else if(row.contains("openingUses"))watchPrice(name,()->openingHint(row.getInt("openingUses"),OpeningPreview.Entry.PENDING));
                 addRow(name);
                 buildActions(row,first,rowY,administrator,share);
             } else {
@@ -104,7 +110,7 @@ public final class UniverseScreen extends ScrollListScreen {
                     selected=row;child=UniverseDimension.OVERWORLD;pendingSelection=null;build();
                 });
                 markSelection(button,selected!=null&&row.getUUID("id").equals(selected.getUUID("id")));
-                button.setTooltip(Tooltip.create(rowDetails(row)));
+                rowHint(button,row,()->rowDetails(row));
                 addRow(button);
             }
             rowY+=19;
@@ -120,6 +126,10 @@ public final class UniverseScreen extends ScrollListScreen {
             if(!UniverseTravel.tierAllows(parent.getMenu().gun(),UniverseCatalog.Kind.valueOf(selected.getString("kind")))) {
                 select.active=false;
                 select.setTooltip(Tooltip.create(Component.translatable("message.rick_technology_addon.universe.yellow_only")));
+            }
+            if (select.active && selected.contains("openingUses")) {
+                int uses=selected.getInt("openingUses");
+                watchPrice(select,()->openingHint(uses,OpeningPreview.Entry.PENDING));
             }
             if(!management)buildAlias(footer+24);
         }
@@ -204,6 +214,7 @@ public final class UniverseScreen extends ScrollListScreen {
             "hud.rick_technology_addon.universe.overworld_traits",row.getString("traits")));
         if (row.contains("seed", Tag.TAG_LONG))
             text.append("\n").append(Component.translatable("gui.rick_technology_addon.universe.seed_value", row.getLong("seed")));
+        if (row.contains("openingUses")) text.append("\n").append(openingHint(row.getInt("openingUses"),OpeningPreview.Entry.PENDING));
         if(!management)return text;
         var data=row.getCompound("details");
         return text.append("\n").append(Component.translatable("gui.rick_technology_addon.universe.details",
@@ -215,6 +226,39 @@ public final class UniverseScreen extends ScrollListScreen {
     }
     private GlassControls.Action button(String key,int x,int y,int width,Runnable action) {
         return addRenderableWidget(GlassControls.button(x,y,width,18,label(key),button->action.run()));
+    }
+    private void rowHint(AbstractWidget widget,CompoundTag row,java.util.function.Supplier<Component> text) {
+        if (row.contains("openingUses")) watchPrice(widget,text);
+        else widget.setTooltip(Tooltip.create(text.get()));
+    }
+    private void watchPrice(AbstractWidget widget,java.util.function.Supplier<Component> text) {
+        Runnable update=()->widget.setTooltip(Tooltip.create(text.get()));
+        priceHints.add(update);
+        update.run();
+    }
+    private Component openingHint(int uses,OpeningPreview.Entry entry) {
+        if (preview!=null) return preview.hint(uses,entry);
+        // Before the reply or on an earlier beta12 server, keep the original tariff, never guess local settings.
+        return Component.translatable("gui.rick_technology_addon.universe."+(entry==OpeningPreview.Entry.PENDING?"opening_pending":"opening"),uses,uses-1);
+    }
+    private void acceptRate(CompoundTag data) {
+        int rate=data.getInt(UniverseNetwork.OPENING_RATE);
+        if (rate==openingRate) return;
+        openingRate=rate;
+        cn.zzydd.ricktechnology.addon.Diagnostics.debug("UNIVERSE_OPENING_PREVIEW",
+                "tier",parent.portalGunTier(),"rate",rate,"perPortalFE",parent.portalGunTier().defaultOpenEnergyCost());
+    }
+    private void refreshPrices() {
+        var next=OpeningPreview.read(parent.getMenu(),openingRate);
+        if (java.util.Objects.equals(next,preview)) return;
+        preview=next;
+        priceHints.forEach(Runnable::run);
+    }
+    private void discoveryButton(String key,int x,int y,int width,boolean different) {
+        var button=button(key,x,y,width,()->discover(different));
+        int uses=UniverseCatalog.openingUses(different ? UniverseCatalog.Kind.DIFFERENT_SEED : UniverseCatalog.Kind.MIRROR);
+        requireAnchor(button);
+        if(button.active)watchPrice(button,()->openingHint(uses,different?OpeningPreview.Entry.DIFFERENT:OpeningPreview.Entry.SAME));
     }
     private void requireAnchor(Button button) {
         if(UniverseTravel.capable(minecraft.player,parent.getMenu().gun()))return;
@@ -253,8 +297,14 @@ public final class UniverseScreen extends ScrollListScreen {
         snapshot.remove("rows");build();
     }
     public void update(UniverseNetwork.Snapshot update) {
-        if(update.menu()!=parent.getMenu().containerId||windowPending||update.data().getLong("sequence")!=requested
-            ||!tab().equals(update.data().getString("tab")))return;
+        if(update.menu()!=parent.getMenu().containerId)return;
+        if (!update.data().contains("sequence") && update.data().contains(UniverseNetwork.OPENING_RATE,Tag.TAG_INT)) {
+            acceptRate(update.data());
+            refreshPrices();
+            return;
+        }
+        if(windowPending||update.data().getLong("sequence")!=requested||!tab().equals(update.data().getString("tab")))return;
+        acceptRate(update.data());
         ResourceLocation accepted=ResourceLocation.tryParse(update.data().getString("selection"));
         if(pendingSelection!=null&&pendingSelection.equals(accepted)) {
             pendingSelection=null;choose(accepted);return;
@@ -290,7 +340,9 @@ public final class UniverseScreen extends ScrollListScreen {
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){if(minecraft.player==null||minecraft.player.containerMenu!=parent.getMenu())minecraft.setScreen(null);
         else if(WeaponPanelLocks.locked(parent))minecraft.setScreen(parent);
-        else if(windowPending)request("LIST","");}
+        else if(windowPending)request("LIST","");
+        else refreshPrices();
+    }
     @Override public void render(GuiGraphics graphics,int mouseX,int mouseY,float partial) {
         cn.zzydd.mcmod.rick_technology.client.screen.PortalConsole.backdrop(graphics);frame.draw(graphics,font,title);
         if(management&&snapshot.getBoolean("manager"))graphics.drawString(font,Component.translatable("gui.rick_technology_addon.universe.disk",size(snapshot.getLong("disk"))),left+8,top+panelHeight-11,PanelTheme.MUTED,false);

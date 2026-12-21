@@ -232,8 +232,8 @@ public final class PortalWeaponRuntimeProbe {
             var protectedMob=f.mob(EntityType.ZOMBIE,f.b());protectedMob.setItemSlot(EquipmentSlot.MAINHAND,gun(false,true,false));
             var boss=f.mob(EntityType.WARDEN,f.b());float before=boss.getHealth();
             f.closeActive();
-            require(listed.isAlive()&&protectedMob.isAlive(),"Same binding-list incarnation and target's own anti-crush remain immune");
-            float expected=(float)(before-boss.getMaxHealth()*AddonConfig.weapons().bossSingleDamage()*5);
+            require(listed.isAlive()&&!protectedMob.isAlive(),"Binding protects its incarnation. Carrying a guarded gun does not disarm a trap");
+            float expected=(float)(before-boss.getMaxHealth()*AddonConfig.weapons().bossSingleDamage()*2);
             require(Math.abs(boss.getHealth()-expected)<.01,"Boss uses existing blast-center fraction, not unconditional severance maximum");
             store.remove(f.owner.getUUID(),binding);
         }
@@ -244,7 +244,7 @@ public final class PortalWeaponRuntimeProbe {
             Consumer<LivingHurtEvent> count=e->{if(e.getEntity()==boss)hits[0]++;};
             MinecraftForge.EVENT_BUS.addListener(count);
             try{f.closeActive();}finally{MinecraftForge.EVENT_BUS.unregister(count);}
-            require(hits[0]==1&&Math.abs(boss.getHealth()-(before-boss.getMaxHealth()*AddonConfig.weapons().bossSingleDamage()*5))<.01,
+            require(hits[0]==1&&Math.abs(boss.getHealth()-(before-boss.getMaxHealth()*AddonConfig.weapons().bossSingleDamage()*2))<.01,
                 "Overlapping A/B endpoints damage the same entity only once");
         }
         for(boolean shooterVoid:new boolean[]{false,true})try(var f=new Fixture(server,true,true)){
@@ -268,7 +268,9 @@ public final class PortalWeaponRuntimeProbe {
         }
         try(var f=new Fixture(server,true,true)){
             f.open();f.stable();var boss=f.mob(EntityType.WARDEN,f.a());boss.setHealth(1);
-            f.closeActive();require(!boss.isAlive(),"Existing low-health Boss execution policy remains effective");
+            boss.setAbsorptionAmount(200);
+            f.closeActive();require(boss.isAlive()&&boss.getHealth()==1&&boss.getAbsorptionAmount()>0&&boss.getAbsorptionAmount()<200,
+                "Boss at low health consumes absorption normally without forced execution");
         }
         System.out.println("PORTAL_WEAPON_POLICY_PHASE_BOSS_DEDUPE_PASS");
     }

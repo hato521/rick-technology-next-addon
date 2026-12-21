@@ -1,5 +1,6 @@
 package cn.zzydd.ricktechnology.addon.client;
 
+import cn.zzydd.mcmod.rick_technology.client.api.GunClientModels;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunTier;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
@@ -85,7 +86,8 @@ public final class FailureSmoke {
         double elapsed=mc.level.getGameTime()-burst.started()+mc.getFrameTime();
         // The model's nozzle follows recoil, while released smoke rises along world up, not gun aim.
         Vector3f up=new Quaternionf(mc.gameRenderer.getMainCamera().rotation()).conjugate().transform(new Vector3f(0,1,0));
-        FailureSmokeGeometry.render(pose.last().pose(),up,burst.yellow(),elapsed,frame->buffers.getBuffer(TYPES[frame]));
+        var muzzle=GunClientModels.resolve(stack).mounts().muzzle();
+        FailureSmokeGeometry.render(pose.last().pose(),up,muzzle,burst.yellow(),elapsed,frame->buffers.getBuffer(TYPES[frame]));
     }
     private static boolean heldContext(ItemDisplayContext context){
         return context==ItemDisplayContext.FIRST_PERSON_LEFT_HAND||context==ItemDisplayContext.FIRST_PERSON_RIGHT_HAND

@@ -6,6 +6,7 @@ import net.minecraftforge.common.capabilities.ICapabilitySerializable;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Linked: MirrorInventories, InventorySnapshot, ParallelLoot and CarriedContainers.
@@ -15,6 +16,7 @@ import java.util.*;
 public final class LocalInventories {
     public static final int MAX_ITEMS=4096,MAX_DEPTH=8;
     private static final Set<String> STACK_KEYS=Set.of("id","Count","BigCount","tag","ForgeCaps","Slot");
+    private static final Pattern COLORED_SHULKER=Pattern.compile("minecraft:[a-z_]+_shulker_box");
     private LocalInventories() {}
 
     // BiggerStacks keeps a saturated byte for vanilla and writes the real count separately.
@@ -231,6 +233,15 @@ public final class LocalInventories {
         if(stack.getCount()!=1)throw new IllegalArgumentException("Stacked portable inventories are ambiguous");
         return new Edit(stack,encoded,views);
     }
+    /** For an identified vanilla chest, barrel or shulker, only the physical Items list
+     * belongs to this inventory. Mod metadata can contain unrelated templates or remote
+     * state with the same keys. Keep the old sparse slot extent for the reward roll. */
+    public static List<View> vanillaBox(CompoundTag data) {
+        if(!data.contains("Items")||data.contains("Size"))return List.of();
+        var view=indexed(data,0,false);
+        if(view.items().size()>27)throw new IllegalArgumentException("Invalid local box slot");
+        return List.of(view);
+    }
     public static List<View> block(CompoundTag data,boolean standardRoot) {
         List<View> views=new ArrayList<>();int[] budget={MAX_ITEMS};
         if(standardRoot&&data.contains("Items")&&!data.contains("Size"))
@@ -258,7 +269,9 @@ public final class LocalInventories {
     private static void scanItem(CompoundTag encoded,List<View> views,int depth,int[] budget) {
         String id=encoded.getString("id");
         if(id.equals("minecraft:ender_chest"))return;
-        if(id.equals("minecraft:shulker_box")||id.matches("minecraft:[a-z_]+_shulker_box")) {
+        // Most visited stacks are ordinary items. Avoid compiling or running a pattern per slot
+        // without extending the vanilla storage rules to another mod's similarly named item.
+        if(id.equals("minecraft:shulker_box") || (id.endsWith("_shulker_box") && COLORED_SHULKER.matcher(id).matches())) {
             if(encoded.contains("tag")&&!encoded.contains("tag",Tag.TAG_COMPOUND))
                 throw new IllegalArgumentException("Unreadable portable item tag");
             CompoundTag tag=encoded.getCompound("tag");

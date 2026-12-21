@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import java.util.Objects;
 
-/** UniverseNetwork protocol 4. Display facts are server snapshots, never client generation inputs.
+/** UniverseNetwork protocol 5. Display facts are server snapshots, never client generation inputs.
  * Linked: UniverseHud/UniverseVisuals consume Enter, UniverseHudState consumes Border. */
 public final class UniversePackets {
     private UniversePackets() {}

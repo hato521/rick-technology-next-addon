@@ -147,7 +147,7 @@ public final class LaserPath {
     }
     private static boolean permitted(PortalEntity portal){
         // Native arrows have no emergency allow-list identity; do not substitute the shooter UUID.
-        return !portal.isRemoved()&&portal.phase()!=PortalEntity.PHASE_CLOSING&&portal.transmissionEnabled()
+        return !portal.isPersonalPassage()&&!portal.isRemoved()&&portal.phase()!=PortalEntity.PHASE_CLOSING&&portal.transmissionEnabled()
             &&(Object)portal instanceof PortalAccess access&&access.rtaddon$allowed()==null;
     }
     private static boolean withinExitBounds(ServerLevel world,PortalEntity portal,Vec3 point){

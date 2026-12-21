@@ -41,14 +41,14 @@ public final class MacroTerrainTest {
     private static MacroTerrainTask task(MacroNativeFixture fixture, UniverseCatalog.Entry entry, CompoundTag state,
             MacroTerrain.Phase phase) {
         fixture.identity(entry);
-        return new MacroTerrainTask(fixture.chunk, entry, state, phase,
-            new MacroPlanner(3, MacroPlanner.Kind.valueOf(entry.traits().macro().name()), MacroParameters.DEFAULT, 1));
+        var planner = new MacroPlanner(3, MacroPlanner.Kind.valueOf(entry.traits().macro().name()), MacroParameters.DEFAULT, 1);
+        return new MacroTerrainTask(fixture.chunk, entry, state, phase, planner.intersecting(fixture.chunk.getPos().x, fixture.chunk.getPos().z));
     }
     private static void runData(MacroTerrainTask task) {
         int slices = 0;
         while (!task.dataReady()) {
             long previous = task.stats().cellVisits();
-            task.stepData(1);
+            task.stepData();
             check(task.stats().cellVisits() - previous <= 4096, "at most one native section per slice");
             check(++slices <= 58, "bounded native-chunk slices");
         }
@@ -68,6 +68,7 @@ public final class MacroTerrainTest {
         var state = new CompoundTag();
         var task = task(fixture, entry(UniverseTraits.Macro.FLOOD, false), state, MacroTerrain.Phase.AFTER_RUINS);
         runData(task);
+        check(task.stats().steps() == fixture.chunk.getSectionsCount() + 17, "flood skips ground planning");
         check(fixture.get(0, 79, 0).is(Blocks.WATER) && fixture.get(0, 80, 0).isAir(), "H-1 highest full water");
         check(fixture.get(0, 65, 0).is(Blocks.WATER) && fixture.get(0, 64, 0).is(Blocks.STONE), "exposed surface fill");
         check(fixture.get(2, 71, 2).isAir() && fixture.get(2, 73, 2).is(Blocks.WATER), "roof protects room, not roof top");
@@ -143,8 +144,15 @@ public final class MacroTerrainTest {
         fixture.identity(entry);
         var state = new CompoundTag(); state.putBoolean("complete", true);
         var task = MacroTerrain.begin(fixture.chunk, entry, state, MacroTerrain.Phase.BEFORE_RUINS);
-        check(task.complete() && task.stats().cellVisits() == 0 && fixture.get(0, 64, 0).is(Blocks.STONE),
-            "completed chunk cannot be re-sculpted");
+        check(task == null && fixture.get(0, 64, 0).is(Blocks.STONE), "completed chunk cannot be re-sculpted");
+        state.remove("complete");
+        state.putBoolean("macro_before_v1", true);
+        for (var phase : MacroTerrain.Phase.values())
+            check(MacroTerrain.begin(fixture.chunk, entry, state, phase) == null, "already sculpted or wrong phase");
+        var none = entry(UniverseTraits.Macro.NONE, false);
+        fixture.identity(none);
+        for (var phase : MacroTerrain.Phase.values())
+            check(MacroTerrain.begin(fixture.chunk, none, new CompoundTag(), phase) == null, "no macro task for NONE");
     }
     private static void verifyHeightsAndSky(MacroNativeFixture fixture) {
         var expected = new ChunkSkyLightSources(LevelHeight());

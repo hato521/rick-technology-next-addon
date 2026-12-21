@@ -28,6 +28,8 @@ final class RecoveryData extends SavedData {
     private boolean preserveUnreadable;
     String version = "";
     String targetVersion = "";
+    // Only successful structural resets open a new shared fare. Schema 2 saves without this key start at zero.
+    long barrelReset;
     boolean changed;
     boolean planning;
     boolean adminTail;
@@ -61,6 +63,7 @@ final class RecoveryData extends SavedData {
             var data = new RecoveryData();
             data.version = tag.getString("version");
             data.targetVersion = tag.getString("target");
+            data.barrelReset = tag.getLong("barrelReset");
             data.changed = tag.getBoolean("changed");
             data.planning = tag.getBoolean("planning");
             data.adminTail = tag.getBoolean("adminTail");
@@ -107,6 +110,7 @@ final class RecoveryData extends SavedData {
         tag.putInt("schema", SCHEMA);
         tag.putString("version", version);
         tag.putString("target", targetVersion);
+        tag.putLong("barrelReset", barrelReset);
         tag.putBoolean("changed", changed);
         tag.putBoolean("planning", planning);
         tag.putBoolean("adminTail", adminTail);

@@ -37,6 +37,7 @@ public final class ServerEvents {
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {
         var runtime=ServerRuntime.get(event.getServer());
         if(event.phase==TickEvent.Phase.START){runtime.performance.tickStarted();return;}
+        cn.zzydd.ricktechnology.addon.network.CustomsPackets.tick(event.getServer());
         long started=PerformanceTracker.begin();
         try{runtime.tick();HeightFeedback.flush();cn.zzydd.ricktechnology.addon.upgrade.ModuleClock.serverTick(event.getServer());}finally{
             runtime.performance.end(PerformanceTracker.Task.RUNTIME_TICK,started);runtime.performance.tickFinished();
@@ -44,6 +45,8 @@ public final class ServerEvents {
     }
     @SubscribeEvent public static void carriedEquipment(TickEvent.PlayerTickEvent event) {
         if(event.phase==TickEvent.Phase.END&&event.player instanceof ServerPlayer player) {
+            if (player.tickCount % 20 == 0)
+                cn.zzydd.ricktechnology.addon.citadel.resident.FieldFare.retry(player);
             try {cn.zzydd.ricktechnology.addon.upgrade.CarriedContainers.observeEquipment(player);}
             catch(RuntimeException failure){cn.zzydd.ricktechnology.addon.compat.CarriedEquipment.report(failure);}
         }
@@ -62,17 +65,29 @@ public final class ServerEvents {
         if (event.getLevel() instanceof ServerLevel level) ServerRuntime.get(level.getServer()).queueRemoval(event.getEntity());
     }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) ServerRuntime.get(player.server).loggedIn(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ServerRuntime.get(player.server).loggedIn(player);
+            cn.zzydd.ricktechnology.addon.citadel.resident.FieldFare.retry(player);
+        }
+    }
+    @SubscribeEvent public static void copyReturnFare(PlayerEvent.Clone event) {
+        if (event.getOriginal() instanceof ServerPlayer original && event.getEntity() instanceof ServerPlayer copy)
+            cn.zzydd.ricktechnology.addon.citadel.resident.FieldFare.copy(original, copy);
     }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            cn.zzydd.ricktechnology.addon.network.CustomsPackets.clear(player);
             cn.zzydd.ricktechnology.addon.upgrade.ModuleClock.loggedOut(player);
             ServerRuntime.get(player.server).loggedOut(player);
         }
+    }
+    @SubscribeEvent public static void customsTravel(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if(event.getEntity() instanceof ServerPlayer player)
+            cn.zzydd.ricktechnology.addon.network.CustomsPackets.clear(player);
     }
     @SubscribeEvent public static void stopping(ServerStoppingEvent event) {ServerRuntime.prepareStop(event.getServer());}
     @SubscribeEvent public static void unloading(LevelEvent.Unload event) {
         if(event.getLevel() instanceof ServerLevel level)ServerRuntime.unload(level);
     }
-    @SubscribeEvent public static void stop(ServerStoppedEvent event) { ServerRuntime.stop(event.getServer());HeightFeedback.clear(); }
+    @SubscribeEvent public static void stop(ServerStoppedEvent event) { ServerRuntime.stop(event.getServer());HeightFeedback.clear();cn.zzydd.ricktechnology.addon.network.CustomsPackets.stop(); }
 }

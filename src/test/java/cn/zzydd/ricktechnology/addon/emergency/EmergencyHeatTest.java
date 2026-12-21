@@ -7,8 +7,21 @@ import java.util.*;
 
 /** Exact user examples, offline/chest intervals and persisted independent gun identities. */
 public final class EmergencyHeatTest {
+    private static void quoteBoundaries() {
+        int checks=0;
+        for(int cap=1;cap<=1_000_001;cap++) {
+            int first=(cap+2)/3, second=(2*cap+2)/3;
+            for(int h:new int[]{-1,0,first-1,first,second-1,second,cap,cap+1}) {
+                assert EmergencyHeat.surcharge(h,cap)==(h<first?0:h<second?2:4) : "heat "+h+"/"+cap;
+                checks++;
+            }
+        }
+        System.out.println("PASS emergency quotes: "+checks+" integer boundaries including reserve research");
+    }
+
     public static void main(String[] args) throws Exception {
         EmergencyPassageTest.run();
+        quoteBoundaries();
         research();
         var m=EmergencyHeatMeter.empty(100,12000,2);
         assert m.layers()==0&&m.opacity()==0;

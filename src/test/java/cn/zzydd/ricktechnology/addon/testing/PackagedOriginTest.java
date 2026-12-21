@@ -34,7 +34,7 @@ public final class PackagedOriginTest {
                 cn.zzydd.mcmod.rick_technology.api.PortalFluidBilling.class,
                 cn.zzydd.mcmod.rick_technology.api.PortalFluidMeter.class}) {
             String origin = type.getProtectionDomain().getCodeSource().getLocation().toString();
-            if (!origin.endsWith("/rick-1.0.2-mojmap.jar")) throw new AssertionError("Incorrect base billing origin: " + origin);
+            if (!origin.endsWith("/rick-base-mojmap.jar")) throw new AssertionError("Incorrect base billing origin: " + origin);
         }
         System.out.println("PASS packaged origin: feature code independently loaded from inverse-remapped final SRG JAR, no source classes on classpath");
     }

@@ -11,7 +11,7 @@ package cn.zzydd.ricktechnology.addon.config;
 import java.util.List;
 import java.util.function.Predicate;
 
-/** Single catalog for all gameplay boolean options. Debug deliberately stays outside this catalog.
+/** Single catalog for all gameplay boolean options. Local extra debug hints stay outside this catalog.
  * A future server-authorized settings screen can enumerate values(), key, defaultValue and read().
  * This release adds no settings screen or client-side write endpoint.
  */

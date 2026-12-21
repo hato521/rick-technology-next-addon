@@ -1,12 +1,12 @@
 package cn.zzydd.ricktechnology.addon.citadel.resident;
 
 import cn.zzydd.mcmod.rick_technology.client.render.PortalRenderer;
+import cn.zzydd.mcmod.rick_technology.client.render.TransitActorLayer;
 import cn.zzydd.ricktechnology.addon.RickTechnologyAddon;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -14,7 +14,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -25,26 +24,28 @@ import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+/** 返程的持枪动作只接入居民皮肤层，和进退场演出门分开。 */
 @Mod.EventBusSubscriber(modid = RickTechnologyAddon.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ResidentRenderers {
     private ResidentRenderers() {}
 
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
+        ResidentPassageModel.Hands.registerScreen();
         event.registerEntityRenderer(CitadelResidents.RICK.get(), SkinRenderer::new);
         event.registerEntityRenderer(CitadelResidents.DOOR.get(), DoorRenderer::new);
         event.registerEntityRenderer(CitadelResidents.SHOT.get(), ShotRenderer::new);
     }
 
-    private static final class SkinRenderer extends MobRenderer<CitadelResident, PlayerModel<CitadelResident>> {
-        private final PlayerModel<CitadelResident> standard;
-        private final PlayerModel<CitadelResident> slim;
+    private static final class SkinRenderer extends MobRenderer<CitadelResident, ResidentPassageModel> {
+        private final ResidentPassageModel standard;
+        private final ResidentPassageModel slim;
 
         SkinRenderer(EntityRendererProvider.Context context) {
-            super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), .35F);
+            super(context, new ResidentPassageModel(context.bakeLayer(ModelLayers.PLAYER), false), .35F);
             standard = model;
-            slim = new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
-            addLayer(new cn.zzydd.mcmod.rick_technology.client.render.TransitActorLayer<>(this));
-            addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()));
+            slim = new ResidentPassageModel(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+            addLayer(new TransitActorLayer<>(this));
+            addLayer(new ResidentPassageModel.Hands(this, context.getItemInHandRenderer()));
         }
 
         @Override public void render(CitadelResident resident, float yaw, float partial, PoseStack poses,

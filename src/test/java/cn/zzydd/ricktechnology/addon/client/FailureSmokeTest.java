@@ -1,5 +1,6 @@
 package cn.zzydd.ricktechnology.addon.client;
 
+import cn.zzydd.mcmod.rick_technology.api.GunMounts;
 import cn.zzydd.ricktechnology.addon.core.FailureWindow;
 import java.util.UUID;
 import java.util.ArrayList;
@@ -90,16 +91,21 @@ public final class FailureSmokeTest {
     private static void geometry(){
         for(boolean yellow:new boolean[]{false,true})for(float scale:new float[]{.20f,.27f,.5f}){
             var matrix=new Matrix4f().translate(.22f,-.22f,-.65f).rotateY(.3f).scale(scale);
-            // Private 1.0.1 OBJ frontmost frame/globe is x=-.34/-1.13; forward is negative X.
+            // The classic OBJ frontmost frame/globe is x=-.34/-1.13; forward is negative X.
             var rawOrigin=yellow?new Vector3f(-1.25f,.53f,.5f):new Vector3f(-.46f,.475f,.5f);
             assert rawOrigin.x<(yellow?-1.13f:-.34f);
             var origin=new Vector3f(rawOrigin);
             matrix.transformPosition(origin);
-            var birth=new Sink();FailureSmokeGeometry.render(matrix,new Vector3f(0,1,0),yellow,0,frame->birth);
+            var birth=new Sink();FailureSmokeGeometry.render(matrix,new Vector3f(0,1,0),GunMounts.of(yellow).muzzle(),yellow,0,frame->birth);
             Vector3f actualOrigin=new Vector3f();for(int i=0;i<4;i++)actualOrigin.add(birth.vertices.get(i));
             actualOrigin.div(4).sub(0,.015f,.015f);
             assert actualOrigin.distance(origin)<1e-6:"Smoke must emerge just beyond the visible muzzle, not inside the barrel";
-            var sink=new Sink();FailureSmokeGeometry.render(matrix,new Vector3f(0,1,0),yellow,8,frame->sink);
+            var custom=new Sink();
+            FailureSmokeGeometry.render(matrix,new Vector3f(0,1,0),new GunMounts.Point(-.42f,.66f,.49f),yellow,0,frame->custom);
+            var customOrigin=new Vector3f();for(int i=0;i<4;i++)customOrigin.add(custom.vertices.get(i));
+            customOrigin.div(4).sub(0,.015f,.015f);
+            assert customOrigin.distance(matrix.transformPosition(new Vector3f(-.54f,.66f,.49f)))<1e-6:"Ignore classic anchors for a custom shell";
+            var sink=new Sink();FailureSmokeGeometry.render(matrix,new Vector3f(0,1,0),GunMounts.of(yellow).muzzle(),yellow,8,frame->sink);
             Vector3f center=new Vector3f();for(int i=0;i<4;i++)center.add(sink.vertices.get(i));center.div(4);
             assert Math.abs(center.y-origin.y-.195f)<1e-6:"At 0.4 seconds the plume rises 19.5 cm, independent of gun OBJ scale";
             assert Math.abs(sink.vertices.get(0).distance(sink.vertices.get(1))-.195f)<1e-6:"The mid-plume cloud diameter is exactly 25% larger";
@@ -108,11 +114,11 @@ public final class FailureSmokeTest {
             var edgeB=new Vector3f(sink.vertices.get(2)).sub(sink.vertices.get(1));
             assert edgeA.cross(edgeB).z>0:"Billboard winding faces the camera";
             var up=new Vector3f(0,.6f,.8f);var tilted=new Sink();
-            FailureSmokeGeometry.render(matrix,up,yellow,8,frame->tilted);
+            FailureSmokeGeometry.render(matrix,up,GunMounts.of(yellow).muzzle(),yellow,8,frame->tilted);
             Vector3f tiltedCenter=new Vector3f();for(int i=0;i<4;i++)tiltedCenter.add(tilted.vertices.get(i));tiltedCenter.div(4);
             assert Math.abs(tiltedCenter.y-center.y+.078f)<1e-6&&Math.abs(tiltedCenter.z-center.z-.156f)<1e-6
                 :"Looking down still makes the plume rise along world up, without rotating billboards with the gun";
-            var expired=new Sink();FailureSmokeGeometry.render(matrix,up,yellow,20,frame->expired);
+            var expired=new Sink();FailureSmokeGeometry.render(matrix,up,GunMounts.of(yellow).muzzle(),yellow,20,frame->expired);
             assert expired.vertices.isEmpty():"No submitted particles survive the one-second burst";
             for(float[] vertex:sink.data){
                 for(float value:vertex)assert Float.isFinite(value);
@@ -128,7 +134,7 @@ public final class FailureSmokeTest {
             var sink=new Sink();var matrix=new Matrix4f().scale(yellow?.20f:.27f);
             var origin=yellow?new Vector3f(-1.25f,.53f,.5f):new Vector3f(-.46f,.475f,.5f);matrix.transformPosition(origin);
             matrix.translate(new Vector3f(origin).negate().div(yellow?.20f:.27f));
-            FailureSmokeGeometry.render(matrix,new Vector3f(0,1,0),yellow,tick,frame->{sink.frame=frame;return sink;});
+            FailureSmokeGeometry.render(matrix,new Vector3f(0,1,0),GunMounts.of(yellow).muzzle(),yellow,tick,frame->{sink.frame=frame;return sink;});
             var json=new StringBuilder("[");for(float[] v:sink.data){if(json.length()>1)json.append(',');json.append(java.util.Arrays.toString(v));}
             java.nio.file.Files.writeString(directory.resolve((yellow?"yellow":"green")+"-"+tick+".json"),json.append(']').toString());
         }

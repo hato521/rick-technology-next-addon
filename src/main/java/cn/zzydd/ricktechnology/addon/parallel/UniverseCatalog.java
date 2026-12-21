@@ -53,6 +53,11 @@ public final class UniverseCatalog extends SavedData {
     private final Map<UUID, Set<UUID>> known = new HashMap<>();
     // Directory visibility and personal bookmarks never participate in GC or chunk loading.
     private final Set<UUID> shared = new HashSet<>();
+    // 只记新探索尚欠的首门。旧行、剧情世界和已经公开的宇宙一律沿用普通票。
+    private final Set<UUID> unopened = new HashSet<>();
+    // 当前存档的游戏线程独占。准备中的请求只存临时代次，重载后仍欠费但可以重新发射。
+    private final Map<UUID, UUID> openingRequests = new HashMap<>();
+    private UUID discoverySalt;
     private final Map<UUID, Set<UUID>> favorites = new HashMap<>();
     private static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile(
         "([A-Za-z])[-_‐‑‒–—―−﹘﹣－＿一]([0-9]+)");
@@ -62,6 +67,15 @@ public final class UniverseCatalog extends SavedData {
     private final Set<UUID> managers = new HashSet<>();
     private final Map<UUID,Map<UUID,String>> aliases = new HashMap<>();
     private final Map<ResourceLocation, UUID> discoveries = new HashMap<>();
+    // 同一宇宙只能有一处镜像收藏柜奖励。按位置认领使未完成区块的同一提交可以重试。
+    private final Map<UUID,Long> cabinetSites=new HashMap<>();
+    boolean claimCabinet(UUID id,long site){
+        var entry=entries.get(id);
+        if(entry==null || !entry.exists() || entry.kind()!=Kind.MIRROR)return false;
+        var old=cabinetSites.putIfAbsent(id,site);
+        if(old==null)setDirty();
+        return old==null || old.longValue()==site;
+    }
     private final Map<UUID, ChunkPos> centers = new HashMap<>();
     // A snapshot chunk cannot recover the exact first portal, especially for negative coordinates.
     private final Map<UUID, UniverseBorders.Center> borderCenters = new HashMap<>();
@@ -134,6 +148,34 @@ public final class UniverseCatalog extends SavedData {
         return entry;
     }
     public Entry discovered(ResourceLocation intent) { return entries.get(discoveries.get(intent)); }
+
+    /** 余额或磁盘不足时也不换签。只持久化一份存档随机盐，不给每个空枪意图分配目录行。 */
+    RandomGenerator discoveryRandom(ResourceLocation intent) {
+        if (discoverySalt == null) { discoverySalt = UUID.randomUUID(); setDirty(); }
+        var key = UUID.nameUUIDFromBytes((discoverySalt + "/" + intent).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return new SplittableRandom(key.getLeastSignificantBits() ^ key.getMostSignificantBits());
+    }
+    public static int openingUses(Kind kind) { return kind == Kind.DIFFERENT_SEED ? 16 : 8; }
+    public int openingUses(UUID id) { return unopened.contains(id) ? openingUses(entries.get(id).kind()) : 1; }
+    void requireOpening(UUID id) {
+        if (unopened.add(id)) setDirty();
+    }
+    boolean reserveOpening(UUID id, UUID request) {
+        return unopened.contains(id) && openingRequests.putIfAbsent(id, request) == null;
+    }
+    boolean holdsOpening(UUID id, UUID request) {
+        return request.equals(openingRequests.get(id));
+    }
+    void releaseOpening(UUID id, UUID request) { openingRequests.remove(id, request); }
+    boolean settleOpening(UUID id, UUID request) {
+        Entry entry = entries.get(id);
+        if (!holdsOpening(id, request) || !unopened.remove(id)) return false;
+        releaseOpening(id, request);
+        // 结算使分享按钮可用。旧修订的管理确认仍必须失效。
+        replace(new Entry(id, entry.address(), entry.creator(), entry.kind(), entry.seed(), entry.theme(),
+            entry.state(), entry.locked(), entry.blocked(), entry.revision()+1, entry.traits()));
+        return true;
+    }
     public ChunkPos initialCenter(UUID id) { return centers.getOrDefault(id, new ChunkPos(0, 0)); }
     // Existing saves and structure-only addresses keep their original origin-based border.
     UniverseBorders.Center borderCenter(UUID id) {
@@ -169,7 +211,7 @@ public final class UniverseCatalog extends SavedData {
     public boolean canShare(UUID id) {
         Entry entry = entries.get(id);
         return entry != null && entry.exists() && entry.state() != State.DRAINING
-            && entry.state() != State.FAILED && !entry.blocked() && !shared.contains(id);
+            && entry.state() != State.FAILED && !entry.blocked() && !shared.contains(id) && !unopened.contains(id);
     }
     public boolean alreadyShared(UUID id) { return shared.contains(id); }
     public boolean share(UUID player, boolean manager, UUID id, long revision) {
@@ -250,6 +292,9 @@ public final class UniverseCatalog extends SavedData {
         if (state == State.DELETED) {
             addresses.remove(e.address(), id);
             borderCenters.remove(id);
+            cabinetSites.remove(id);
+            unopened.remove(id);
+            openingRequests.remove(id);
             if (seedOwners.remove(e.seed(), id)) {
                 entries.values().stream().filter(other -> other.kind() == Kind.DIFFERENT_SEED
                     && other.seed() == e.seed() && other.state() != State.DELETED).findFirst().ifPresent(this::indexSeed);
@@ -288,14 +333,17 @@ public final class UniverseCatalog extends SavedData {
 
     @Override public CompoundTag save(CompoundTag root) {
         root.putInt("schema", 4);
+        if (discoverySalt != null) root.putUUID("discoverySalt", discoverySalt);
         ListTag rows = new ListTag();
         for (Entry e : entries.values()) {
             CompoundTag row = new CompoundTag();
+            if(cabinetSites.containsKey(e.id()))row.putLong("cabinetSite",cabinetSites.get(e.id()));
             row.putUUID("id", e.id()); row.putUUID("creator", e.creator()); row.putString("address", e.address());
             row.putString("kind", e.kind().name()); row.putLong("seed", e.seed()); row.putString("theme", e.theme().name());
             row.putString("state", e.state().name()); row.putBoolean("locked", e.locked()); row.putBoolean("blocked", e.blocked());
             row.putLong("revision", e.revision()); rows.add(row);
             if (shared.contains(e.id())) row.putBoolean("shared", true);
+            if (unopened.contains(e.id())) row.putBoolean("unopened", true);
             row.put("traits", e.traits().save());
             var center = borderCenters.get(e.id());
             if (center != null) {
@@ -336,6 +384,7 @@ public final class UniverseCatalog extends SavedData {
     }
     public static UniverseCatalog load(CompoundTag root) {
         UniverseCatalog store = new UniverseCatalog();
+        if (root.hasUUID("discoverySalt")) store.discoverySalt = root.getUUID("discoverySalt");
         for (Tag tag : root.getList("universes", Tag.TAG_COMPOUND)) {
             CompoundTag row = (CompoundTag) tag;
             Entry entry = new Entry(row.getUUID("id"), row.getString("address"), row.getUUID("creator"),
@@ -345,9 +394,12 @@ public final class UniverseCatalog extends SavedData {
             if (store.entries.putIfAbsent(entry.id(), entry) != null || entry.state() != State.DELETED && store.addresses.putIfAbsent(entry.address(), entry.id()) != null)
                 throw new IllegalStateException("Duplicate persistent universe identity");
             store.indexSeed(entry);
+            if(entry.kind()==Kind.MIRROR && entry.state()!=State.DELETED && row.contains("cabinetSite",Tag.TAG_LONG))
+                store.cabinetSites.put(entry.id(),row.getLong("cabinetSite"));
             if (entry.state() != State.DELETED && row.contains("borderX", Tag.TAG_INT) && row.contains("borderZ", Tag.TAG_INT))
                 store.borderCenters.put(entry.id(), new UniverseBorders.Center(row.getInt("borderX"), row.getInt("borderZ")));
             if (entry.state() != State.DELETED && row.getBoolean("shared")) store.shared.add(entry.id());
+            else if (entry.state() != State.DELETED && row.getBoolean("unopened")) store.unopened.add(entry.id());
             for (Tag value : row.getList("preparedDimensions", Tag.TAG_STRING)) {
                 UniverseDimension child = UniverseDimension.fromSuffix(value.getAsString());
                 if (child == null) throw new IllegalArgumentException("Unknown prepared universe dimension");

@@ -50,7 +50,7 @@ public final class ModuleOptions {
     public long periodTicks(){return intervalTicks[100];}
     public long periodTicks(int bucket){return intervalTicks[bucket];}
     public boolean fixedInterval(){return intervalTicks[0]==intervalTicks[100];}
-    public boolean showRefillNotice(int added,boolean debug){return refillToast&&added>=0&&(added>0||debug);}
+    public boolean showRefillNotice(int added,boolean moreDebugInfo){return refillToast&&added>=0&&(added>0||moreDebugInfo);}
     @Override public boolean equals(Object other){
         if(this==other)return true;
         return other instanceof ModuleOptions o

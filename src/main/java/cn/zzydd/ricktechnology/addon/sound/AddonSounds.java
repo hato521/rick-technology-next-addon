@@ -3,7 +3,7 @@
  * 本类直接引用：
  * {@code RickTechnologyAddon.java}
  * 反向引用（改接口/语义时同步核对）：
- * {@code server/FailureFeedback.java}、{@code wheel/WheelService.java}、{@code client/wheel/WheelInput.java}、{@code RickTechnologyAddon.java}
+ * {@code server/FailureFeedback.java}、{@code wheel/WheelService.java}、{@code client/wheel/WheelInput.java}, {@code client/OwnerSounds.java}、{@code RickTechnologyAddon.java}
  * 此索引记录静态类型引用；事件、Mixin、资源和反射入口仍以对应注册点为准。
  */
 package cn.zzydd.ricktechnology.addon.sound;
@@ -30,6 +30,13 @@ public final class AddonSounds {
             () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(RickTechnologyAddon.ID, "wheel_confirm")));
     public static final RegistryObject<SoundEvent> WHEEL_CANCEL = SOUNDS.register("wheel_cancel",
             () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(RickTechnologyAddon.ID, "wheel_cancel")));
+    // OwnerCue selects the event. In particular, the warning resource contains only one beep.
+    public static final RegistryObject<SoundEvent> PHASE_READY = device("phase_ready");
+    public static final RegistryObject<SoundEvent> PHASE_REFLEX = device("phase_reflex");
+    public static final RegistryObject<SoundEvent> HEAT_WARNING = device("heat_warning");
+    private static RegistryObject<SoundEvent> device(String key) {
+        return SOUNDS.register(key, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(RickTechnologyAddon.ID,key)));
+    }
     private static final java.util.Set<String> WEAPON_SOUNDS=java.util.Set.of(
         "single_fire_1p","single_fire_3p","single_fire_far","single_fire_veryfar",
         "blast_fire_1p","blast_fire_3p","blast_fire_far","blast_fire_veryfar",

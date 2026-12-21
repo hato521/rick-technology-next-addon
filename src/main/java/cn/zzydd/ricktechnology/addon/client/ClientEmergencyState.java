@@ -31,13 +31,13 @@ public final class ClientEmergencyState {
             var mc=Minecraft.getInstance();if(mc.player==null)return;
             var settings=cn.zzydd.ricktechnology.addon.config.AddonConfig.settings();
             // Server authorizes the notification; the local switch can additionally hide it.
-            if(!settings.modules().showRefillNotice(refill.added(),settings.debug()))return;
+            if(!settings.modules().showRefillNotice(refill.added(),settings.moreDebugInfo()))return;
             ClientNotices.show(Component.translatable("message.rick_technology_addon.module_refilled",refill.added()).withStyle(ChatFormatting.GREEN));
         }
         else if(message instanceof AddonNetwork.Notice notice) {
             var mc=Minecraft.getInstance();if(mc.player==null)return;
             boolean height=notice.reason().startsWith("y_");
-            if(height&&!notice.reason().equals("y_blocked")&&!cn.zzydd.ricktechnology.addon.config.AddonConfig.settings().debug())return;
+            if(height&&!notice.reason().equals("y_blocked")&&!cn.zzydd.ricktechnology.addon.config.AddonConfig.settings().moreDebugInfo())return;
             String prefix=height||notice.reason().startsWith("ping_")?"":"emergency_";
             ClientNotices.show(Component.translatable("message.rick_technology_addon."+prefix+notice.reason()).withStyle(ChatFormatting.RED));
         }

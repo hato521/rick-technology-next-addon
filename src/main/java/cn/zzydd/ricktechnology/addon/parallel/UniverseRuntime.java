@@ -90,6 +90,8 @@ public final class UniverseRuntime {
         ChunkPos center = new ChunkPos(x >> 4, z >> 4);
         var created = catalog.discover(player.getUUID(), intent, kind, seed, theme, center, options().maxRetained(),
             new UniverseBorders.Center(x, z));
+        // 探索意图已在 UniverseTravel 按整价预检。结构专用 discoverExact 和旧实例不追收。
+        if (UniverseTravel.isDiscovery(intent)) catalog.requireOpening(created.id());
         entryPoints.put(created.id(), center);
         SmithResidence.discovered(server, created);
         cn.zzydd.ricktechnology.addon.network.UniverseNetwork.names(player);
@@ -409,7 +411,8 @@ public final class UniverseRuntime {
         if (ticks % 20 != 0) return;
         for (var entry : catalog.all()) {
             if (!entry.exists()) continue;
-            if (entry.state()==UniverseCatalog.State.FAILED) continue;
+            // 首门准备失败仍按原引用、持有和宽限期回收。保留已有世界故障隔离。
+            if (entry.state()==UniverseCatalog.State.FAILED && catalog.openingUses(entry.id()) == 1) continue;
             if (entry.state() == UniverseCatalog.State.DRAINING) { drain(entry.id()); continue; }
             List<ServerLevel> children=levels(entry.id());
             String reason=holdReason(entry.id());
@@ -473,7 +476,11 @@ public final class UniverseRuntime {
             catalog.state(id, UniverseCatalog.State.DELETED); quota.removed(id); entryPoints.remove(id);
             SmithResidence.deleted(server, id);
             UniverseBorders.get(server).removed(id);
-            for (ServerPlayer online : server.getPlayerList().getPlayers()) removeDeletedWaypoints(online);
+            for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+                removeDeletedWaypoints(online);
+                // 删除提交后顺带核对已打开的本体纸条。不会扫描玩家库存或世界中的展示框。
+                cn.zzydd.mcmod.rick_technology.network.NoteSession.recheck(online);
+            }
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new UniverseLifecycleEvent.Deleted(server, id));
             cn.zzydd.ricktechnology.addon.network.UniverseNetwork.catalogChanged(server);
             storage.sample();
@@ -489,6 +496,15 @@ public final class UniverseRuntime {
         }
     }
 
+    public void rejectPrice(ServerPlayer player, ItemStack gun, int uses) {
+        if (!(gun.getItem() instanceof cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem item)) return;
+        long energy = (long)uses * item.tier().defaultOpenEnergyCost();
+        long compensation = (long)uses * cn.zzydd.ricktechnology.addon.upgrade.UpgradePower.configuredFluidCost();
+        Diagnostics.debug("UNIVERSE_OPENING_UNAFFORDABLE", "owner", player.getUUID(),
+            "uses", uses, "energy", energy, "compensation", compensation);
+        notify(player, Component.translatable("message.rick_technology_addon.universe.opening_price",
+            uses, energy, compensation), false);
+    }
     public void reject(ServerPlayer player, ItemStack gun, String reason) {
         if (FailureFeedback.universeFailure(player, gun, reason))
             notify(player, Component.translatable("message.rick_technology_addon.universe." + reason.toLowerCase(Locale.ROOT)), false);

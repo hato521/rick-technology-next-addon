@@ -1,6 +1,7 @@
-/** 联动入口：UniverseTransitions 和登录前恢复 Hook；只保存真实原生下线点及首次出发点。 */
+/** UniverseTransitions 按旅客记录本次出发地，登录恢复仍只读原生下线点和首次出发点。 */
 package cn.zzydd.ricktechnology.addon.parallel;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.FloatTag;
@@ -25,13 +26,46 @@ public final class NativeReturnPoints {
             default->false;
         };
     }
-    /** Each successful expedition from a mounted ordinary save has its own departure.
-     * Historic native logout recovery is independent of the current expedition. */
+    /** Only the block address travels to the owner's panel. Keep the exact external
+     * departure in its existing slot for NativePortalEvents.request and older saves. */
+    public record Origin(ResourceLocation dimension, BlockPos pos) {
+        private static Origin of(Point p) {
+            return new Origin(p.dimension(), BlockPos.containing(p.x(), p.y(), p.z()));
+        }
+        public CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Dimension", dimension.toString());
+            tag.putIntArray("XYZ", new int[]{pos.getX(), pos.getY(), pos.getZ()});
+            return tag;
+        }
+        public static Optional<Origin> read(CompoundTag tag) {
+            int[] xyz = tag.getIntArray("XYZ");
+            if (xyz.length != 3) return Optional.empty();
+            ResourceLocation id = ResourceLocation.tryParse(tag.getString("Dimension"));
+            if (id == null || id.getPath().isEmpty()) return Optional.empty();
+            return Optional.of(new Origin(id, new BlockPos(xyz[0], xyz[1], xyz[2])));
+        }
+    }
+
+    // Called only after a real entry confirms a new expedition. Internal hops keep this
+    // same record. Settlement, abandonment and cloning follow ExpeditionRecord's lifetime.
     public static void expedition(CompoundTag persistent, Point departure, boolean external) {
         CompoundTag points = persistent.getCompound(KEY);
         if (external) points.put("ExternalDeparture", save(departure));
-        else points.remove("ExternalDeparture");
+        else {
+            points.remove("ExternalDeparture");
+            persistent.getCompound(ExpeditionRecord.KEY).put("Origin", Origin.of(departure).save());
+        }
         persistent.put(KEY, points);
+    }
+    public static Optional<Origin> origin(CompoundTag persistent) {
+        if (!persistent.contains(ExpeditionRecord.KEY, Tag.TAG_COMPOUND)) return Optional.empty();
+        // Never substitute an old login recovery point for an unrecorded journey.
+        var trip = persistent.getCompound(ExpeditionRecord.KEY);
+        if (trip.contains("Origin")) return Origin.read(trip.getCompound("Origin"))
+                .filter(o -> nativeDimension(o.dimension()) ||
+                        cn.zzydd.ricktechnology.addon.citadel.CitadelAccess.isCitadel(o.dimension()));
+        return externalDeparture(persistent).map(Origin::of);
     }
     public static Optional<Point> externalDeparture(CompoundTag persistent) {
         var data = persistent.getCompound(KEY).getCompound("ExternalDeparture");

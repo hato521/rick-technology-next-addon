@@ -1,4 +1,19 @@
 {
+  "phase_ready": {
+    "sounds": [
+      "rick_technology_addon:device/phase_ready"
+    ]
+  },
+  "phase_reflex": {
+    "sounds": [
+      "rick_technology_addon:device/phase_reflex"
+    ]
+  },
+  "heat_warning": {
+    "sounds": [
+      "rick_technology_addon:device/heat_warning"
+    ]
+  },
   "wheel_confirm": {
     "sounds": [
       "rick_technology_addon:wheel/console_confirm"

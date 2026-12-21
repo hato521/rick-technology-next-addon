@@ -28,7 +28,9 @@ public record UniverseTraits(boolean initialized, Macro macro, Preset preset, in
         public int rgb() { return rgb; }
     }
     public enum Gravity {
-        NORMAL(1), LOW(.5), DOUBLE(2);
+        // DOUBLE is the saved NBT and weight key. At 1.2x a plain jump clears a full block
+        // for three ticks. Even 1.5x peaks below one block with the vanilla 0.42 impulse.
+        NORMAL(1), LOW(.5), DOUBLE(1.2);
         private final double multiplier;
         Gravity(double multiplier) { this.multiplier = multiplier; }
         public double multiplier() { return multiplier; }
@@ -170,7 +172,8 @@ public record UniverseTraits(boolean initialized, Macro macro, Preset preset, in
             case AMBER -> "浅琥珀天空／薄雾"; case GREEN -> "灰绿天空／薄雾"; default -> throw new IllegalStateException();
         });
         if (moon != Moon.NATURAL) result.add(moon == Moon.FULL ? "固定满月" : "固定新月");
-        if (gravity != Gravity.NORMAL) result.add(gravity == Gravity.LOW ? "低重力（0.5倍）" : "双倍重力");
+        if (gravity != Gravity.NORMAL)
+            result.add((gravity == Gravity.LOW ? "低重力" : "高重力") + "（" + gravity.multiplier() + "倍）");
         return String.join("、", result);
     }
     private static <T> T pick(Random random, List<T> values, ToDoubleFunction<T> weight) {

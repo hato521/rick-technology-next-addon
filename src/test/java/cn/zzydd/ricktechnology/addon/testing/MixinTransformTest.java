@@ -43,10 +43,10 @@ public final class MixinTransformTest {
         Mixins.addConfiguration(System.getProperty("rtaddon.test.mixinConfig","rick_technology_addon.mixins.json"));
         List<String> targets=new ArrayList<>(List.of(
             "cn.zzydd.mcmod.rick_technology.api.RickTechnologyApi",
+            "cn.zzydd.mcmod.rick_technology.item.UpgradePortalGunRecipe",
             "cn.zzydd.mcmod.rick_technology.network.ModNetworking",
             "cn.zzydd.mcmod.rick_technology.portal.PortalPairService",
             "cn.zzydd.mcmod.rick_technology.portal.PortalEntity",
-            "cn.zzydd.mcmod.rick_technology.portal.PortalGameEvents",
             "net.minecraft.world.entity.Entity",
             "net.minecraft.world.entity.LivingEntity",
             "net.minecraft.world.entity.ai.Brain",
@@ -95,6 +95,11 @@ public final class MixinTransformTest {
             assert Arrays.equals(original, transformer.transformClassBytes(store, store, original)) : store;
         }
         results.add("PASS waypoint and history stores require no addon transformation");
+        String contacts = "cn.zzydd.mcmod.rick_technology.portal.PortalGameEvents";
+        byte[] originalContacts = readInput(contacts);
+        if (!Arrays.equals(originalContacts, transformer.transformClassBytes(contacts, contacts, originalContacts)))
+            throw new AssertionError("The movement loop must not need an addon transformation");
+        results.add("PASS initial overlap uses Ready without transforming the native movement loop");
         for(String name:targets) {
             byte[] original=readInput(name);
             byte[] result=transformer.transformClassBytes(name,name,original);
@@ -112,6 +117,20 @@ public final class MixinTransformTest {
             verifyDimensionLabels(node);
             verifyBorderHooks(node);
             verifyContainerOriginHooks(node);
+            if(name.equals("cn.zzydd.mcmod.rick_technology.item.UpgradePortalGunRecipe")) {
+                String check="cn/zzydd/ricktechnology/addon/upgrade/GunUpgradeCheck";
+                assert node.interfaces.contains(check);
+                MethodNode shape=methodCalling(node,"net/minecraft/world/item/crafting/ShapedRecipe","m_5818_");
+                assert shape.name.equals("rtaddon$checkUpgrade") && callPosition(shape,check,"atRisk")>=0;
+                assert methodCalling(node,node.name,shape.name).name.equals("m_5818_"):"matches must consult the same guard as the workbench";
+                MethodNode assemble=methodCalling(node,"net/minecraft/world/item/crafting/ShapedRecipe","m_5874_");
+                assert assemble.name.equals("m_5874_") && callPosition(assemble,check,"atRisk")>=0;
+                // SRG erases Container on the bridge. The typed body retains getRemainingItems.
+                MethodNode remaining=methodCalling(node,"net/minecraft/world/item/crafting/ShapedRecipe","m_7457_");
+                assert methodCalling(node,node.name,remaining.name).name.equals("m_7457_");
+                assert callPosition(remaining,"cn/zzydd/mcmod/rick_technology/api/GunModels","storedId")>=0;
+                results.add("PASS yellow gun recipe: matches and assemble protect installed modules, native shell remainder retained");
+            }
             if (name.equals("net.minecraft.world.item.ItemStack")) {
                 String billing = "cn/zzydd/mcmod/rick_technology/api/PortalFluidBilling";
                 assertRoute(node, "m_41739_", billing, "forSave");
@@ -120,11 +139,10 @@ public final class MixinTransformTest {
             }
             if(name.equals("net.minecraft.world.item.ItemCooldowns"))verifyCooldownCause(result);
             if(name.equals("cn.zzydd.mcmod.rick_technology.network.ModNetworking")) {
-                verifyFailureMessageHook(node);verifyUniverseTargetHooks(node);
+                verifyFailureOutcomeHook(node);verifyUniverseTargetHooks(node);
+                results.add("PASS fire: native terminal result, target before heat, cooldown exceptions, no message interception");
                 results.add("PASS parallel targeting admission: native panel/history/favorites confirmation and random target requests reach module/tier policy before native target mutation or lookup");
             }
-            if(name.equals("cn.zzydd.mcmod.rick_technology.portal.PortalGameEvents"))
-                assertRoute(node,"tickPortalInteraction","cn/zzydd/ricktechnology/addon/portal/BoundArrival","passableFor");
             if(name.equals("cn.zzydd.mcmod.rick_technology.portal.PortalPairService"))verifyHeightHooks(node);
             if(name.equals("cn.zzydd.mcmod.rick_technology.portal.PortalEntity"))results.add(PortalAnimationProbe.verify(result));
         }
@@ -285,6 +303,11 @@ public final class MixinTransformTest {
     }
     private static void verifyLifecycle() throws Exception {
         var listener=classNode("cn.zzydd.ricktechnology.addon.portal.NativePortalEvents");
+        var overlap = methodCalling(listener, "cn/zzydd/mcmod/rick_technology/api/PortalLifecycle$Ready",
+                "protectInitialOverlap");
+        assert overlap.name.equals("ready") && overlap.desc.contains("PortalLifecycle$Ready;");
+        var migration = classNode("cn.zzydd.ricktechnology.addon.upgrade.UpgradeEvents");
+        methodCalling(migration, "cn/zzydd/mcmod/rick_technology/portal/PortalEntity", "restoreInitialOverlap");
         String feedback="cn/zzydd/ricktechnology/addon/server/FailureFeedback";
         String selection="cn/zzydd/ricktechnology/addon/server/SelectionService";
         String emergency="cn/zzydd/ricktechnology/addon/server/EmergencyService";
@@ -293,10 +316,21 @@ public final class MixinTransformTest {
         assert request.name.equals("request") && request.instructions.get(pin+1) instanceof FieldInsnNode field
                 && field.getOpcode()==Opcodes.PUTFIELD && field.name.equals("waypoint")
                 && field.owner.endsWith("/PortalLifecycle$Requested") : "Emergency must bind the shot's own pinned point";
-        MethodNode fail=methodCalling(listener,feedback,"open");
-        MethodNode escape=methodCalling(listener,emergency,"observeOpen");
-        MethodNode select=methodCalling(listener,selection,"open");
-        assert referencesLambda(listener,fail,escape)&&referencesLambda(listener,escape,select);
+        MethodNode intent=methodCalling(listener,emergency,"offer");
+        assert intent.desc.contains("PortalFire$Intent;") && callPosition(intent,selection,"offer")>=0;
+        MethodNode validate=methodCalling(listener,selection,"asyncValidationTarget");
+        assert validate.desc.contains("PortalFire$Revalidate;") && callPosition(validate,emergency,"asyncTarget")>=0;
+        var feedbackClass=classNode(feedback.replace('/','.'));
+        var outcome=methodCalling(feedbackClass,"cn/zzydd/ricktechnology/addon/core/FireOutcome","permitsFeedback");
+        assertSubscribed(outcome,"PortalFire$Result");
+        var marker=methodCalling(listener,selection,"suppressNativeFailure");
+        assertSubscribed(marker,"PortalFire$Result");
+        assert callPosition(marker,"cn/zzydd/mcmod/rick_technology/api/PortalFire$Result","suppressGenericFailure")>
+                callPosition(marker,selection,"suppressNativeFailure");
+        var hooks=classNode("cn.zzydd.ricktechnology.addon.portal.PortalHooks");
+        String weapon="cn/zzydd/ricktechnology/addon/weapon/PortalWeaponService";
+        assertSubscribed(methodCalling(hooks,weapon,"configured"),"PortalEndpoint$Configured");
+        assertSubscribed(methodCalling(hooks,weapon,"removed"),"PortalEndpoint$Removing");
         String refund="cn/zzydd/ricktechnology/addon/server/RefundService";
         var settle=methodCalling(classNode(refund.replace('/','.')),"cn/zzydd/ricktechnology/addon/server/PortalLedger","traversed");
         assert settle.name.equals("traversed");
@@ -316,6 +350,11 @@ public final class MixinTransformTest {
         assert !unwind.tryCatchBlocks.isEmpty():"Transit and preparation scopes must release on exceptions";
     }
     private static void verifyPhaseHooks(ClassNode node) {
+        if(node.name.equals("net/minecraft/world/entity/player/Player")){
+            MethodNode speed=node.methods.stream().filter(m->m.name.equals("rtaddon$voidReduction")).findFirst().orElseThrow();
+            assert callPosition(speed,"cn/zzydd/ricktechnology/addon/phase/PhaseSpeedSample","reduction")>=0;
+            assert node.methods.stream().anyMatch(m->m.name.equals("rtaddon$voidSpeed"));
+        }
         String policy="cn/zzydd/ricktechnology/addon/phase/PhaseTargeting";
         if(node.name.equals("net/minecraft/world/entity/ai/Brain"))
             assertRoute(node,"m_21941_",policy,"hidden");
@@ -451,52 +490,52 @@ public final class MixinTransformTest {
         assert callPosition(corrected,"net/minecraft/server/level/ServerLevel","m_7967_")>
                callPosition(corrected,"cn/zzydd/mcmod/rick_technology/api/PortalLifecycle","post");
     }
-    private static void verifyFailureMessageHook(ClassNode node) {
-        int covered=0;
-        for(MethodNode method:node.methods) {
-            boolean failure=false,hook=false;
-            for(var instruction:method.instructions) {
-                if(instruction instanceof LdcInsnNode text&&"message.rick_technology.portal_failed".equals(text.cst))failure=true;
-                if(instruction instanceof MethodInsnNode call&&call.name.contains("rtaddon$creationFailureMessage"))hook=true;
-            }
-            if(failure){assert hook:"Native failure site lacks scoped feedback hook: "+method.name;covered++;}
-        }
-        assert covered==2:"Expected synchronous and callback generic-failure paths, got "+covered;
-        verifyFailureOutcomeHook(node);
+    private static void assertSubscribed(MethodNode handler,String event) {
+        assert handler.desc.equals("(Lcn/zzydd/mcmod/rick_technology/api/"+event+";)V")
+                && handler.visibleAnnotations!=null && handler.visibleAnnotations.stream().anyMatch(a->
+                a.desc.equals("Lnet/minecraftforge/eventbus/api/SubscribeEvent;")) : "Missing subscriber for "+event;
     }
-    private static void verifyFailureOutcomeHook(ClassNode node) {
-        String feedback="cn/zzydd/ricktechnology/addon/server/FailureFeedback";
+    private static void verifyFailureOutcomeHook(ClassNode node) throws java.io.IOException {
         String selection="cn/zzydd/ricktechnology/addon/server/SelectionService";
-        String emergency="cn/zzydd/ricktechnology/addon/server/EmergencyService";
-        MethodNode cost=methodCalling(node,"cn/zzydd/ricktechnology/addon/upgrade/UpgradePower","withCostPolicy");
-        MethodNode scope=methodCalling(node,feedback,"fire");
-        MethodNode select=methodCalling(node,selection,"fire");
-        MethodNode heat=methodCalling(node,"cn/zzydd/ricktechnology/addon/emergency/EmergencyHeat","rejectFire");
-        assert referencesLambda(node,cost,scope)&&referencesLambda(node,scope,select)&&referencesLambda(node,select,heat)
-            :"Cost snapshot -> failure outcome -> selection consumption -> heat veto must remain nested in that order";
-        int reject=callPosition(heat,"cn/zzydd/ricktechnology/addon/emergency/EmergencyHeat","rejectFire");
-        int nativeCall=callPosition(heat,"com/llamalad7/mixinextras/injector/wrapoperation/Operation","call");
-        assert reject>=0&&nativeCall>reject:"Heat must guard the actual native fire call";
-        AbstractInsnNode next=heat.instructions.get(reject).getNext();
-        while(next!=null&&next.getOpcode()<0)next=next.getNext();
-        assert next instanceof JumpInsnNode branch&&branch.getOpcode()==Opcodes.IFNE
-            &&heat.instructions.indexOf(branch.label)>nativeCall:"Hot branch must skip the original fire call";
-        for(MethodNode method:node.methods)if(method.name.contains("creationFailureMessage"))
-            for(var instruction:method.instructions)if(instruction instanceof MethodInsnNode call)
-                assert !call.owner.equals(feedback)||call.name.equals("suppressNativeFailure"):
-                    "Message hook may preserve precise heat text, but must never emit a sound";
-        for(String guard:new String[]{"refreshGuard","preparingGuard"}) {
-            MethodNode wrapper=node.methods.stream().filter(method->method.name.contains("rtaddon$"+guard)).findFirst().orElseThrow();
-            int original=callPosition(wrapper,"com/llamalad7/mixinextras/injector/wrapoperation/Operation","call");
-            int observed=callPosition(wrapper,feedback,"nativeGuard");
-            assert original>=0&&observed>original:"Native debounce must be observed after its original decision: "+guard;
-            long callers=node.methods.stream().filter(method->callPosition(method,node.name,wrapper.name)>=0).count();
-            assert callers==1:"Native fire must actually call its debounce observer exactly once: "+guard;
-            if(guard.equals("refreshGuard")) {
-                int btc=callPosition(wrapper,"cn/zzydd/ricktechnology/addon/compat/CooldownAccess","rtaddon$isBtc");
-                assert btc>original&&btc<observed:"BTC penalty must be distinguished before muting native white refresh";
-            }
-        }
+        MethodNode cost=methodCalling(node,"cn/zzydd/ricktechnology/addon/upgrade/UpgradePower","enterCostPolicy");
+        int call=callPosition(cost,"com/llamalad7/mixinextras/injector/wrapoperation/Operation","call");
+        int enter=callPosition(cost,"cn/zzydd/ricktechnology/addon/upgrade/UpgradePower","enterCostPolicy");
+        assert call>=0 && enter>=0 && !cost.tryCatchBlocks.isEmpty() &&
+                callPositionAfter(cost,"com/llamalad7/mixinextras/injector/wrapoperation/Operation","call",enter)>enter
+                && callPosition(cost,"cn/zzydd/mcmod/rick_technology/api/PortalLifecycle$Scope","close")>enter
+                : "Weapon input must retain the cost snapshot and release it on exceptions";
+        var listener=classNode("cn.zzydd.ricktechnology.addon.portal.NativePortalEvents");
+        var intent=methodCalling(listener,selection,"offer");
+        assertSubscribed(intent,"PortalFire$Intent");
+        int consume=callPosition(intent,selection,"offer");
+        int heat=callPosition(intent,"cn/zzydd/ricktechnology/addon/emergency/EmergencyHeat","rejectFire");
+        assert heat>consume && callPosition(intent,"cn/zzydd/mcmod/rick_technology/api/PortalFire$Intent","reject")>heat
+                : "Consume the selected target before the heat veto";
+        assert node.methods.stream().noneMatch(method->method.name.contains("rtaddon$creationFailureMessage")
+                ||method.name.contains("rtaddon$preparingGuard")):"Failure observation leaked back into the packet handler";
+        var guard=node.methods.stream().filter(method->method.name.contains("rtaddon$refreshGuard")).findFirst().orElseThrow();
+        int original=callPosition(guard,"com/llamalad7/mixinextras/injector/wrapoperation/Operation","call");
+        assert original>=0 && callPosition(guard,"cn/zzydd/ricktechnology/addon/compat/CooldownAccess","rtaddon$isBlast")>original;
+        var nativeFire=methodCalling(node,node.name,guard.name);
+        String reply="cn/zzydd/mcmod/rick_technology/network/PortalFireReply";
+        int gate=callPosition(nativeFire,"cn/zzydd/mcmod/rick_technology/api/PortalFire$Intent","rejected");
+        assert gate>=0 && callPosition(nativeFire,node.name,guard.name)>gate
+                && callPosition(nativeFire,node.name,"early")>=0 && callPosition(nativeFire,reply,"returned")>=0
+                : "Lost native refusal or routing";
+        String result="cn/zzydd/mcmod/rick_technology/api/PortalFire$Result";
+        String life="cn/zzydd/mcmod/rick_technology/api/PortalLifecycle";
+        var early=node.methods.stream().filter(m->m.name.equals("early")).findFirst().orElseThrow();
+        assert callPosition(early,result,"<init>")>=0;
+        var terminal=classNode(reply.replace('/','.'));
+        var finish=methodCalling(terminal,result,"<init>");
+        var cooldown=methodCalling(node,"cn/zzydd/ricktechnology/addon/weapon/WeaponService","nativePortalCooldown");
+        assert callPosition(finish,node.name,"opened")>=0 && methodCalling(node,node.name,cooldown.name).name.equals("opened")
+                : "A hot opening must keep the weapon-specific cooldown for the original gun";
+        for (var method:List.of(early,finish))
+            assert callPosition(method,life,"post")>callPosition(method,result,"<init>") : "Result never reaches Forge";
+        assert callPosition(finish,result,"genericFailureSuppressed")>callPosition(finish,life,"post");
+        assert terminal.methods.stream().anyMatch(m->m.name.equals("accept") && callPosition(m,reply,finish.name)>=0)
+                : "Cold callback must deliver the same result";
     }
     private static MethodNode methodCalling(ClassNode node,String owner,String name) {
         var matches=node.methods.stream().filter(method->callPosition(method,owner,name)>=0).toList();
@@ -510,25 +549,6 @@ public final class MixinTransformTest {
             if(instruction instanceof MethodInsnNode call&&call.owner.equals(owner)&&call.name.equals(name))return i;
         }
         return -1;
-    }
-    private static boolean referencesLambda(ClassNode node,MethodNode from,MethodNode to) {
-        for(var instruction:from.instructions)if(instruction instanceof InvokeDynamicInsnNode dynamic)
-            for(Object argument:dynamic.bsmArgs)if(argument instanceof Handle handle
-                    &&handle.getOwner().equals(node.name)&&handle.getName().equals(to.name)&&handle.getDesc().equals(to.desc))return true;
-        return false;
-    }
-    private static void assertRejectReturns(MethodNode method,int reject,int nextWork) {
-        AbstractInsnNode next=method.instructions.get(reject).getNext();
-        while(next!=null&&next.getOpcode()<0)next=next.getNext();
-        assert next instanceof JumpInsnNode branch&&branch.getOpcode()==Opcodes.IFEQ
-            :"An accepted async heat check must branch past the failure return";
-        boolean zero=false,returned=false;
-        for(int i=reject+1;i<nextWork;i++) {
-            int opcode=method.instructions.get(i).getOpcode();
-            if(opcode==Opcodes.ICONST_0)zero=true;
-            if(zero&&(opcode==Opcodes.IRETURN||opcode==Opcodes.ARETURN))returned=true;
-        }
-        assert returned:"Overheat must return false to the native pending-cleanup branch";
     }
     private static byte[] readInput(String name)throws java.io.IOException {
         try(var in=MixinTransformTest.class.getClassLoader().getResourceAsStream(name.replace('.','/')+".class")) {

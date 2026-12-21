@@ -3,7 +3,10 @@ package cn.zzydd.ricktechnology.addon.network;
 import cn.zzydd.mcmod.rick_technology.waypoint.PlayerPortalTarget;
 import cn.zzydd.ricktechnology.addon.RickTechnologyAddon;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
+import cn.zzydd.ricktechnology.addon.config.AddonConfig;
 import cn.zzydd.ricktechnology.addon.parallel.*;
+import cn.zzydd.ricktechnology.addon.research.Research;
+import cn.zzydd.ricktechnology.addon.research.Study;
 import cn.zzydd.mcmod.rick_technology.menu.PortalGunMenu;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
@@ -24,7 +27,9 @@ import java.util.function.Consumer;
  * Linked: UniverseScreen/UniverseNames consume visit masks; Transitions send enter, Borders send border.
  * A SELECT reply is only a draft: UniverseTravel rechecks authority when confirming/firing it. */
 public final class UniverseNetwork {
-    public static final String PROTOCOL = "4";
+    // Both peers must understand the personal departure in Enter. With an older
+    // server a missing field would be indistinguishable from a pre-update trip.
+    public static final String PROTOCOL = "5";
     private static SimpleChannel channel;
     private static Consumer<Object> client = ignored -> {};
     public record Request(int menu, int hand, String action, String argument, long revision, int offset,
@@ -46,18 +51,24 @@ public final class UniverseNetwork {
     public record Snapshot(int menu, CompoundTag data) {}
     public record Notice(Component text, boolean success) {}
     public record DecayItem(Component group,int count) {}
+    /** The action bar cannot open a SHOW_ITEM tooltip. Omit its duplicate stack and
+     * capability data while keeping the translated label, rarity and visible styling. */
+    public static Component noticeName(Component name) {
+        return name.getStyle().getHoverEvent()==null ? name : name.copy().setStyle(name.getStyle().withHoverEvent(null));
+    }
     public record Decay(List<DecayItem> items) {
         public Decay { items=List.copyOf(items); }
         public static Decay fromReceipts(List<InventorySnapshot.Receipt> receipts) {
-            // Protocol 4 uses positive VarInts. Split only the display rows, never the group's
+            // Receipts use positive VarInts. Split only the display rows, never the group's
             // roll or its rounding. Each row accounts for at least one contributing stack.
             var items=new ArrayList<DecayItem>();
             for(var receipt:receipts) {
                 long remaining=receipt.count();
+                Component name=noticeName(receipt.group());
                 while(remaining>0) {
                     if(items.size()>=4096)throw new IllegalArgumentException("Expedition receipt budget exceeded");
                     int part=(int)Math.min(Integer.MAX_VALUE,remaining);
-                    items.add(new DecayItem(receipt.group(),part));
+                    items.add(new DecayItem(name,part));
                     remaining-=part;
                 }
             }
@@ -123,13 +134,23 @@ public final class UniverseNetwork {
             };
             var screenTraits = traits.save();
             screenTraits.putString("ScreenAddress",entry.address());
+            // This per-player copy only goes to the traveller. Never publish it to the directory.
+            NativeReturnPoints.origin(cn.zzydd.ricktechnology.addon.compat.EntityIdentity.data(player))
+                .ifPresent(origin -> screenTraits.put("ReturnOrigin", origin.save()));
+            // ResearchScreen 只读本人这趟的进度。目录访问权和旧聊天成就都不能代替实到。
+            if(!Research.study(player).has(Study.SURVEY)){
+                int progress=ExpeditionService.record(player).surveyProgress(entry.id());
+                if(progress>=0)screenTraits.putByte("SurveyVisits",(byte)progress);
+            }
             for (var hand:net.minecraft.world.InteractionHand.values())
                 cn.zzydd.mcmod.rick_technology.api.GunDisplay.refresh(player,player.getItemInHand(hand));
             packet = new UniversePackets.Enter(dimension, true, title, Component.literal(traits.description()),
                 rgb, traits.hasVisual(), screenTraits);
         }
         channel.send(PacketDistributor.PLAYER.with(() -> player), packet);
-        Diagnostics.debug("UNIVERSE_ENTER_SYNC", "player", player.getUUID(), "dimension", dimension, "active", packet.active());
+        Diagnostics.debug("UNIVERSE_ENTER_SYNC", "player", player.getUUID(), "dimension", dimension, "active", packet.active(),
+                "returnOrigin", packet.traits().contains("ReturnOrigin"),
+                "survey",packet.traits().contains("SurveyVisits")?packet.traits().getByte("SurveyVisits"):-1);
     }
     /** Sync geometry when entering or changing the wall/pass, not every tick. Empty text clears it.
      * Client position only controls presentation; Borders owns when an authorized pass clears it. */
@@ -166,6 +187,13 @@ public final class UniverseNetwork {
         }
         if(!batch.isEmpty())sendNames(player,batch);
     }
+    /** Only the selected/saved note's display name and the reader's own visit mask, never the author's catalogue. */
+    public static void noteName(ServerPlayer player, UniverseCatalog.Entry entry) {
+        CompoundTag names = new CompoundTag();
+        names.putString(entry.id().toString(),entry.address());
+        sendNames(player,names);
+    }
+
     private static void sendNames(ServerPlayer player,CompoundTag names) {
         CompoundTag data=new CompoundTag();data.put("names",names);
         CompoundTag visits=new CompoundTag();
@@ -179,6 +207,22 @@ public final class UniverseNetwork {
         for(UniverseDimension child:UniverseDimension.values())
             if(catalog.hasVisited(player,id,child))result|=1<<child.ordinal();
         return result;
+    }
+    // Additive Snapshot field. A rate change must not invalidate a pending selection or alias edit.
+    public static final String OPENING_RATE="openingFuelCost";
+    public static void openingRateChanged() {
+        if (channel==null) return;
+        var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server==null) return;
+        server.execute(()->{
+            if (net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer()!=server) return;
+            for (var player:server.getPlayerList().getPlayers()) {
+                if (!(player.containerMenu instanceof PortalGunMenu menu)) continue;
+                var data=new CompoundTag();
+                data.putInt(OPENING_RATE,AddonConfig.settings().modules().fuelCost());
+                channel.send(PacketDistributor.PLAYER.with(()->player),new Snapshot(menu.containerId,data));
+            }
+        });
     }
     /** Changes to visibility, row actions or delegation refresh open panels, including other players. */
     public static void catalogChanged(MinecraftServer server) {
@@ -274,6 +318,7 @@ public final class UniverseNetwork {
         if (request.tab().equals("delegates")) {
             if (operator) writeDelegates(response, request, catalog, player.server);
         } else {
+            response.putInt(OPENING_RATE,AddonConfig.settings().modules().fuelCost());
             writeRows(response, request, runtime, player, manager, searchResult);
         }
         channel.send(PacketDistributor.PLAYER.with(() -> player), new Snapshot(menu.containerId, response));
@@ -326,6 +371,9 @@ public final class UniverseNetwork {
         row.putUUID("id", view.id());
         row.putString("address", view.address());
         row.putLong("revision", view.revision());
+        // 使用现有 NBT 行的可选字段，不发送种子、主题或其他玩家的访问状态。
+        int opening = catalog.openingUses(view.id());
+        if (opening > 1) row.putInt("openingUses", opening);
         if (management) {
             row.putBoolean("starred", manager ? view.locked() : catalog.favorite(viewer, view.id()));
             row.putBoolean("canShare", catalog.canShare(view.id()));

@@ -19,11 +19,13 @@ import cn.zzydd.mcmod.rick_technology.waypoint.PlayerPortalTarget;
 import cn.zzydd.mcmod.rick_technology.item.gun.*;
 import cn.zzydd.mcmod.rick_technology.menu.PortalGunMenu;
 import cn.zzydd.mcmod.rick_technology.network.*;
-import cn.zzydd.mcmod.rick_technology.portal.PortalPairService;
+import cn.zzydd.mcmod.rick_technology.api.PortalFire;
+import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.Requested;
 import cn.zzydd.mcmod.rick_technology.portal.PortalEntity;
 import cn.zzydd.mcmod.rick_technology.api.RickTechnologyApi;
 import cn.zzydd.mcmod.rick_technology.waypoint.*;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
+import cn.zzydd.ricktechnology.addon.citadel.CitadelAccess;
 import cn.zzydd.ricktechnology.addon.core.GunPriority;
 import cn.zzydd.ricktechnology.addon.core.PreloadMode;
 import cn.zzydd.ricktechnology.addon.config.AddonConfig;
@@ -41,14 +43,11 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.*;
 
 /** One key press, one authoritative swap, one call to the original fire method. */
 public final class EmergencyService {
     private static final TicketType<UUID> WARM=TicketType.create("rick_technology_addon_emergency",Comparator.comparing(UUID::toString));
     private static final ThreadLocal<Shot> ACTIVE=new ThreadLocal<>();
-    private static final Map<ItemStack,Shot> ASYNC=new ConcurrentHashMap<>();
     private final ServerRuntime runtime;
     private final Map<UUID,Long> lastFire=new HashMap<>();
     private final Set<UUID> warmUnavailable=new HashSet<>();
@@ -68,13 +67,25 @@ public final class EmergencyService {
             this.level=level;this.chunks=chunks;this.target=target;this.requestedAt=requestedAt;this.mode=mode;
         }
     }
-    private static final class OpenAttempt {
-        PortalPairService.OpenResult result;
-        long acceptedRevision;
+    /** Admission happens after the request is created. Only EmergencyAccepted advances this revision. */
+    private static final class Shot {
+        final EmergencyService service;
+        final ServerPlayer player;
+        final ItemStack gun;
+        final UUID waypoint;
+        final PortalGunData.Target target,baseline;
+        final boolean hadTarget;
+        final int distance;
+        final long sequence=PortalFire.nextSequence();
+        final EmergencyFall.Snapshot fallSnapshot;
+        long acceptedRevision=-1;
+        Shot(EmergencyService service,ServerPlayer player,ItemStack gun,PortalWaypoint point,EmergencyFall.Snapshot fallSnapshot) {
+            this.service=service;this.player=player;this.gun=gun;this.fallSnapshot=fallSnapshot;
+            waypoint=point.id();target=target(point);
+            baseline=PlayerPortalTarget.target(player,gun,player.level().dimension().location());
+            hadTarget=PlayerPortalTarget.hasTarget(player);distance=PlayerPortalTarget.distance(player);
+        }
     }
-    private record Shot(EmergencyService service,ServerPlayer player,ItemStack gun,UUID waypoint,PortalGunData.Target target,
-                        PortalGunData.Target baseline,boolean hadTarget,int distance,OpenAttempt attempt,
-                        EmergencyFall.Snapshot fallSnapshot) {}
     public EmergencyService(ServerRuntime runtime){this.runtime=runtime;}
     public void sync(ServerPlayer player) {AddonNetwork.send(player,new AddonNetwork.PinState(PortalLedger.get(runtime.server).pin(player.getUUID())));}
     /** PrimeRetaliation resolves the same saved pin without requesting a chunk ticket. */
@@ -121,18 +132,14 @@ public final class EmergencyService {
         long started=PerformanceTracker.begin();Shot shot;
         try {shot=prepare(player,fallSnapshot);}finally{runtime.performance.end(PerformanceTracker.Task.EMERGENCY_PLAN,started);}
         if(shot==null)return;
-        ItemStack stack=shot.gun();
         Shot previous=ACTIVE.get();ACTIVE.set(shot);
         try {
-            Diagnostics.info("EMERGENCY_FIRE","owner",player.getUUID(),"target",shot.target(),"loading",AddonConfig.settings().emergencyChunkLoading());
+            Diagnostics.info("EMERGENCY_FIRE","owner",player.getUUID(),"target",shot.target,"loading",AddonConfig.settings().emergencyChunkLoading());
             ModNetworking.fire(new FirePortalPayload(InteractionHand.MAIN_HAND),player);
         } catch(RuntimeException|Error error) {
-            Diagnostics.error("EMERGENCY_FIRE_EXCEPTION",error,"owner",player.getUUID(),"target",shot.target());throw error;
+            Diagnostics.error("EMERGENCY_FIRE_EXCEPTION",error,"owner",player.getUUID(),"target",shot.target);throw error;
         } finally {
             if(previous==null)ACTIVE.remove();else ACTIVE.set(previous);
-            if(shot.attempt().result==null)Diagnostics.info("EMERGENCY_RETURNED_WITHOUT_OPEN","owner",player.getUUID(),
-                "energy",PortalGunData.energy(stack),"fluid",PortalGunData.fluid(stack),
-                "cooldown",player.getCooldowns().isOnCooldown(stack.getItem()),"preparing",PortalPairService.isPreparing(player));
         }
     }
     private Shot prepare(ServerPlayer player,EmergencyFall.Snapshot fallSnapshot) {
@@ -169,8 +176,7 @@ public final class EmergencyService {
         // Resource checks and their player messages stay with native fire, including an empty best gun.
         if(!resources.ready())Diagnostics.info("EMERGENCY_RESOURCE_CHECK_DEFERRED","owner",player.getUUID(),
             "energy",resources.energy(),"fluid",resources.fluid(),"handler","native_fire");
-        return new Shot(this,player,stack,point.id(),target(point),PlayerPortalTarget.target(player,stack,player.level().dimension().location()),
-            PlayerPortalTarget.hasTarget(player),PlayerPortalTarget.distance(player),new OpenAttempt(),fallSnapshot);
+        return new Shot(this,player,stack,point,fallSnapshot);
     }
     private static void rejected(ServerPlayer player,String reason,ItemStack attemptedGun) {
         notice(player,reason);
@@ -231,46 +237,53 @@ public final class EmergencyService {
         Diagnostics.info("EMERGENCY_EQUIP","owner",player.getUUID(),"fromSlot",slot,"mainSlot",main,"swapped",true);
         inventory.setChanged();player.containerMenu.broadcastChanges();player.inventoryMenu.broadcastChanges();return true;
     }
-    public static boolean isActive(ItemStack stack){Shot s=ACTIVE.get();return s!=null&&s.gun()==stack;}
-    /** 只把发射时的置顶点交给本体本次开门请求。等待出口时改星，不应改变这对门的照片归属。 */
-    public static UUID waypoint(ServerPlayer player,ItemStack stack) {
+    /** Only the input/weapon and blast-cooldown guards run before an Intent can have a winner. */
+    public static boolean isActive(ItemStack stack) { Shot s=ACTIVE.get();return s!=null&&s.gun==stack; }
+    public static boolean offer(PortalFire.Intent event) {
         Shot shot=ACTIVE.get();
-        return shot!=null && shot.player()==player && shot.gun()==stack ? shot.waypoint() : null;
+        if (shot==null || shot.player!=event.player || shot.gun!=event.stack) return false;
+        event.offer(PortalFire.Kind.EMERGENCY,shot.sequence,shot.target,shot);
+        return true;
     }
-    public static EmergencyFall.Snapshot fallSnapshot(ItemStack stack){Shot s=ACTIVE.get();return s!=null&&s.gun()==stack?s.fallSnapshot():null;}
-    public static PortalGunData.Target target(ItemStack stack,PortalGunData.Target original){Shot s=ACTIVE.get();return s!=null&&s.gun()==stack?s.target():original;}
-    public static void accepted(ServerPlayer player,ItemStack stack) {
-        Shot shot=ACTIVE.get();
-        if(shot==null||shot.player()!=player||shot.gun()!=stack)return;
-        var selections=shot.service().runtime.selections;
-        selections.emergencyAccepted(player);
-        shot.attempt().acceptedRevision=selections.revision(player,InteractionHand.MAIN_HAND);
-        // An attempt rejected by native admission must leave any older async entry intact.
-        ASYNC.put(stack,shot);
+    public static boolean selected(PortalFire.Route route,PortalGunData.Target target) {
+        return route.source instanceof Shot shot && shot.player==route.player && shot.gun==route.stack && shot.target.equals(target);
     }
-    public static PortalPairService.OpenResult observeOpen(ItemStack stack,Consumer<Boolean> callback,
-            Function<Consumer<Boolean>,PortalPairService.OpenResult> original) {
-        Shot shot=ACTIVE.get();if(shot==null||shot.gun()!=stack)return original.apply(callback);
-        try {
-            var result=original.apply(success->{
-                try {Diagnostics.info("EMERGENCY_RESULT","owner",shot.player().getUUID(),"success",success);callback.accept(success);}
-                finally{ASYNC.remove(stack,shot);}
-            });
-            shot.attempt().result=result;
-            if(result!=PortalPairService.OpenResult.PREPARING)ASYNC.remove(stack,shot);
-            Diagnostics.info("EMERGENCY_OPEN_RESULT","owner",shot.player().getUUID(),"result",result);
-            return result;
-        } catch(RuntimeException|Error error){ASYNC.remove(stack,shot);throw error;}
+    private static Shot winner(Requested request) {
+        return request.emergency && request.source instanceof Shot shot
+            && shot.player==request.player && shot.gun==request.stack && shot.target.equals(request.selected)?shot:null;
     }
-    public static PortalGunData.Target asyncTarget(ItemStack stack,PortalGunData.Target original) {
-        Shot s=ASYNC.get(stack);if(s==null)return original;
-        boolean valid=!cn.zzydd.ricktechnology.addon.weapon.PortalWeaponService.mode(stack)
-            && s.service().runtime.server.getPlayerList().getPlayer(s.player().getUUID())==s.player()
-            && s.service().runtime.selections.revision(s.player(),InteractionHand.MAIN_HAND)==s.attempt().acceptedRevision
-            && PlayerPortalTarget.hasTarget(s.player())==s.hadTarget() && s.baseline().equals(original)
-            && PlayerPortalTarget.distance(s.player())==s.distance();
-        if(!valid)Diagnostics.info("EMERGENCY_ASYNC_CANCELED","owner",s.player().getUUID(),"reason","new_intent_or_gun_changed");
-        return valid?s.target():null;
+    public static boolean selected(Requested request,PortalGunData.Target target) {
+        Shot shot=winner(request);
+        // The same Citadel trip can be normalized to the safe home coordinates by NativePortalEvents.
+        // It remains an emergency (permissions, heat and fall), but the old image no longer applies.
+        return shot!=null && (shot.target.equals(target) || CitadelAccess.redirect(shot.target).equals(target));
+    }
+    /** A later pin change never changes an already accepted pair's photograph or fall snapshot. */
+    public static UUID waypoint(Requested request,PortalGunData.Target target) {
+        Shot shot=winner(request);
+        return shot!=null && shot.target.equals(target)?shot.waypoint:null;
+    }
+    public static EmergencyFall.Snapshot fallSnapshot(Requested request,PortalGunData.Target target) {
+        return selected(request,target)?((Shot)request.source).fallSnapshot:null;
+    }
+    public static void accepted(Requested request) {
+        Shot shot=winner(request);
+        if (shot==null || shot.acceptedRevision!=-1) return;
+        var selections=shot.service.runtime.selections;
+        selections.emergencyAccepted(shot.player);
+        shot.acceptedRevision=selections.revision(shot.player,InteractionHand.MAIN_HAND);
+    }
+    public static PortalGunData.Target asyncTarget(Requested request,PortalGunData.Target current) {
+        if (current==null || !(request.source instanceof Shot)) return current;
+        Shot shot=winner(request);
+        if (shot==null) return null;
+        boolean valid=!cn.zzydd.ricktechnology.addon.weapon.PortalWeaponService.mode(shot.gun)
+            && shot.service.runtime.server.getPlayerList().getPlayer(shot.player.getUUID())==shot.player
+            && shot.service.runtime.selections.revision(shot.player,InteractionHand.MAIN_HAND)==shot.acceptedRevision
+            && PlayerPortalTarget.hasTarget(shot.player)==shot.hadTarget && shot.baseline.equals(current)
+            && PlayerPortalTarget.distance(shot.player)==shot.distance;
+        if(!valid)Diagnostics.info("EMERGENCY_ASYNC_CANCELED","owner",shot.player.getUUID(),"reason","new_intent_or_gun_changed");
+        return valid?shot.target:null;
     }
     public void tick() {
         PreloadMode configured=AddonConfig.settings().emergencyChunkLoading();
@@ -363,11 +376,11 @@ public final class EmergencyService {
         Diagnostics.info("EMERGENCY_WARM_RELEASED","owner",owner,"target",lease.target,"chunks",lease.chunks.size(),
             "mode",lease.mode,"distance",lease.mode.distance(),"reason",reason);
     }
-    public void logout(UUID owner){release(owner,"logout");lastFire.remove(owner);warmRetryAfter.remove(owner);warmUnavailable.remove(owner);ASYNC.entrySet().removeIf(e->e.getValue().service()==this&&e.getValue().player().getUUID().equals(owner));}
+    public void logout(UUID owner){release(owner,"logout");lastFire.remove(owner);warmRetryAfter.remove(owner);warmUnavailable.remove(owner);}
     public void unload(ServerLevel level) {
         for(var entry:List.copyOf(leases.entrySet()))if(entry.getValue().level==level)release(entry.getKey(),"level_unload");
     }
-    public void stop(){for(UUID owner:owners())release(owner,"server_stop");lastFire.clear();warmRetryAfter.clear();warmUnavailable.clear();ASYNC.entrySet().removeIf(e->e.getValue().service()==this);}
+    public void stop(){for(UUID owner:owners())release(owner,"server_stop");lastFire.clear();warmRetryAfter.clear();warmUnavailable.clear();}
     public static PortalGunData.Target target(PortalWaypoint p){return new PortalGunData.Target(p.x(),p.y(),p.z(),p.dimension(),p.horizontal());}
     private static void notice(ServerPlayer player,String reason){
         Diagnostics.info("EMERGENCY_REJECTED","owner",player.getUUID(),"reason",reason);

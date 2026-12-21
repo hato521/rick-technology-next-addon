@@ -8,12 +8,10 @@ import java.nio.file.StandardOpenOption;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
-import java.util.stream.Collectors;
 
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunItem;
 import cn.zzydd.ricktechnology.addon.citadel.trade.CitadelTradeCatalog;
-import cn.zzydd.ricktechnology.addon.citadel.trade.CitadelTradeCatalog.Currency;
 import cn.zzydd.ricktechnology.addon.citadel.trade.CitadelTradeCatalog.Entry;
 import cn.zzydd.ricktechnology.addon.citadel.trade.CitadelTradeCatalog.Pool;
 import cn.zzydd.ricktechnology.addon.citadel.trade.CitadelTradeOffers;
@@ -75,21 +73,19 @@ public final class CitadelTradeRuntimeProbe {
         var rare = entries.stream().filter(entry -> entry.pool() == Pool.RARE).toList();
         require(normal.size() == 11 && rare.size() == 19 && new HashSet<>(entries.stream().map(Entry::itemId).toList()).size() == 28,
             "Catalog coverage: 11 normal, 19 rare quotes, 28 distinct products");
-        require(entries.get(0).id().equals("N01") && entries.get(0).scrapThirtySeconds() == 64, "N01 exact two-scrap anchor");
+        require(weight(normal) == 18 && weight(rare) == 21
+            && rare.stream().allMatch(e -> e.weight() == (e.id().equals("R16") ? 3 : 1)), "single weighted anchor");
         verifyGate(options.rareTradeChance());
 
         StringBuilder baseline = new StringBuilder("\uFEFF");
         row(baseline, "编号", "中文名", "商品ID", "池", "单次出货", "最大次数", "主支付ID", "主支付数量", "次支付ID", "次支付数量",
-            "碎片折合值", "内测货币汇率（每件折合碎片）", "定价与配方依据", "权重", "默认抽选条件", "基准口径");
+            "定价与配方依据", "权重", "默认抽选条件", "基准口径");
         StringBuilder actual = new StringBuilder("\uFEFF");
         row(actual, "编号", "中文名", "商品实际注册ID", "池", "单次出货", "初始次数", "原版最大次数", "原版主支付ID", "主槽栈上限",
             "原版次支付ID", "次槽栈上限", "默认C7主槽", "默认C7次槽", "本次C7", "本次C7中性主槽", "本次C7中性次槽",
             "本次C7出生主槽范围", "本次C7出生次槽范围", "全C7出生主槽范围", "全C7出生次槽范围", "原版出货NBT样本",
             "出货NBT规则", "权重", "本次C6", "本次单居民理论入选概率（非实测频率）", "抽选条件", "个体系数", "出生价格公式",
             "声望公式", "库存规则", "与表A对照", "核验边界", "加载成品");
-        String exchange = java.util.Arrays.stream(Currency.values())
-            .map(currency -> currency.itemId() + "=" + currency.scrapThirtySeconds() / 32.0).collect(Collectors.joining("；"))
-            + "；下界合金锭=4碎片+4金锭";
 
         for (Entry entry : entries) {
             var neutral = materialize(entry, 1.0, 0, new Random(entry.id().hashCode()));
@@ -100,7 +96,7 @@ public final class CitadelTradeRuntimeProbe {
             verifySharedStock(neutral);
             row(baseline, entry.id(), entry.name(), entry.itemId(), pool(entry), entry.count(), entry.maxUses(), entry.primary().itemId(),
                 entry.primary().count(), entry.secondary() == null ? "" : entry.secondary().itemId(),
-                entry.secondary() == null ? "" : entry.secondary().count(), entry.scrapThirtySeconds() / 32.0, exchange,
+                entry.secondary() == null ? "" : entry.secondary().count(),
                 entry.basis(), entry.weight(), gate(entry, CitadelTradePolicy.DEFAULT_RARE_CHANCE), "C7=1.00；中性声望；个体0%；内测，非经济验收");
 
             var activeLow = price(entry, options.tradePriceMultiplier(), -20);
@@ -118,7 +114,7 @@ public final class CitadelTradeRuntimeProbe {
                 entry.pool() == Pool.RARE ? options.rareTradeChance() * entry.weight() / weight(rare) : inclusion(entry, normal),
                 gate(entry, options.rareTradeChance()), BANDS, BIRTH_PRICE,
                 "原生主槽 clamp(出生价 - floor(买家声望 × " + active.getPriceMultiplier() + "), 1, 栈上限)；次槽不变；需求项为0",
-                STOCK, "默认中性同表A；本次C7作用见单列", "成品注册表＋原版MerchantOffer；非实人UI、多人或防误删验收", addonJar.getFileName());
+                STOCK, "表A为基价，默认中性实价仍受各支付物的栈上限约束", "成品注册表＋原版MerchantOffer；非实人UI、多人或防误删验收", addonJar.getFileName());
         }
 
         Files.createDirectories(output);
@@ -134,10 +130,12 @@ public final class CitadelTradeRuntimeProbe {
     private static void verifyOffer(Entry entry, MerchantOffer offer) {
         require(id(offer.getResult()).equals(entry.itemId()) && offer.getResult().getCount() == entry.count(), entry.id() + " default result");
         require(offer.getUses() == 0 && offer.getMaxUses() == (entry.id().matches("N0[1-3]") ? 3 : 1), entry.id() + " initial stock");
-        require(id(offer.getBaseCostA()).equals(entry.primary().itemId()) && offer.getCostA().getCount() == entry.primary().count(),
+        require(id(offer.getBaseCostA()).equals(entry.primary().itemId())
+            && offer.getCostA().getCount() == Math.min(entry.primary().count(), offer.getBaseCostA().getMaxStackSize()),
             entry.id() + " primary baseline");
         require(entry.secondary() == null ? offer.getCostB().isEmpty()
-            : id(offer.getCostB()).equals(entry.secondary().itemId()) && offer.getCostB().getCount() == entry.secondary().count(),
+            : id(offer.getCostB()).equals(entry.secondary().itemId())
+                && offer.getCostB().getCount() == Math.min(entry.secondary().count(), offer.getCostB().getMaxStackSize()),
             entry.id() + " secondary baseline");
     }
 
@@ -162,6 +160,10 @@ public final class CitadelTradeRuntimeProbe {
                     && !sample.isEnchanted(), entry.id() + " new identity, no modules or enchantments");
             }
             return "电量" + tier.defaultOpenEnergyCost() + "～" + maxEnergy + "；液量1～" + maxFluid + "；随机UUID；无模块和附魔；样本非固定值";
+        }
+        if (stack.getItem() instanceof cn.zzydd.mcmod.rick_technology.item.PortalFluidItem fluid) {
+            require(fluid.contents(stack) == fluid.capacity(), entry.id() + " full before first menu");
+            return "首次开窗预抽满容量的80%～100%，成交交付预览液量";
         }
         require(!stack.hasTag(), entry.id() + " plain output");
         return "无额外NBT";

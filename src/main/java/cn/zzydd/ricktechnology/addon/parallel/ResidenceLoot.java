@@ -1,5 +1,6 @@
 package cn.zzydd.ricktechnology.addon.parallel;
 
+import cn.zzydd.ricktechnology.addon.api.CabinetFinds;
 import cn.zzydd.mcmod.rick_technology.registry.ModItems;
 import cn.zzydd.ricktechnology.addon.parallel.theme.ParallelThemeTerrain;
 import cn.zzydd.ricktechnology.addon.research.ResearchItems;
@@ -21,8 +22,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
-/** Only called while SmithResidence publishes a new template slice, after ordinary chunk loot.
- * The contents are ordinary items on return. No change to ExpeditionService or its decay rules. */
+/** SmithResidence fills new template slices after ordinary chunk loot. InventorySnapshot
+ * recognizes only the six plain keepsakes below, never the other contents of a drawer. */
 final class ResidenceLoot {
     private enum Room {
         LAB(Items.GLASS_BOTTLE, Items.SLIME_BALL, Items.GLOWSTONE_DUST, Items.REDSTONE, Items.SPIDER_EYE,
@@ -87,6 +88,10 @@ final class ResidenceLoot {
         if (!vacant(saved)) return;
         var inventory=contents(local,chest,box.getContainerSize());
         if (research) researchBonus(inventory,local);
+        if(local.equals(GARAGE_ERASER)){
+            var shell=CabinetFinds.roll(CabinetFinds.Source.GARAGE,seed^0x484f555345L);
+            if(!shell.isEmpty())put(inventory,shell,new Random(seed^0x4752414745L));
+        }
         if (inventory.stream().anyMatch(item->!item.isEmpty())) {
             ContainerHelper.saveAllItems(saved,inventory);
             box.load(saved);
@@ -155,19 +160,40 @@ final class ResidenceLoot {
         return inventory;
     }
 
+    private record Keepsake(BlockPos drawer,Item item,CompoundTag tag) {
+        Keepsake(int x,int y,int z,Item item,String key) {
+            this(new BlockPos(x,y,z),item,new ItemStack(item)
+                    .setHoverName(Component.translatable("item.rick_technology_addon.smith."+key)).getTag());
+        }
+        ItemStack create() {
+            var stack=new ItemStack(item);
+            stack.setTag(tag.copy());
+            return stack;
+        }
+    }
+    private static final List<Keepsake> KEEPSAKES=List.of(
+            new Keepsake(22,1,45,Items.GLASS_BOTTLE,"sample"),
+            new Keepsake(14,9,36,Items.TRIPWIRE_HOOK,"key"),
+            new Keepsake(24,12,41,Items.PAPER,"groceries"),
+            new Keepsake(24,9,49,Items.PAPER,"sock"),
+            new Keepsake(45,11,39,Items.PAPER,"resume"),
+            new Keepsake(44,16,53,Items.PAPER,"absence"));
+
     private static ItemStack keepsake(BlockPos pos) {
-        // Unique drawers in the imported house prevent several copies of the same family note.
-        if (pos.equals(new BlockPos(22,1,45))) return named(Items.GLASS_BOTTLE,"sample");
-        if (pos.equals(new BlockPos(14,9,36))) return named(Items.TRIPWIRE_HOOK,"key");
-        if (pos.equals(new BlockPos(24,12,41))) return named(Items.PAPER,"groceries");
-        if (pos.equals(new BlockPos(24,9,49))) return named(Items.PAPER,"sock");
-        if (pos.equals(new BlockPos(45,11,39))) return named(Items.PAPER,"resume");
-        if (pos.equals(new BlockPos(44,16,53))) return named(Items.PAPER,"absence");
+        for(var sample:KEEPSAKES)if(sample.drawer().equals(pos))return sample.create();
         return ItemStack.EMPTY;
     }
 
-    private static ItemStack named(Item item,String key) {
-        return new ItemStack(item).setHoverName(Component.translatable("item.rick_technology_addon.smith."+key));
+    static boolean isKeepsake(ItemStack stack) {
+        // Compare the original serialized translatable name and the entire tag. Reading a
+        // rendered name would accept anvils, arguments, extra lore or unrelated valuables.
+        // These old vanilla items have no provenance token. An identical plain copy qualifies.
+        if(!stack.hasCustomHoverName())return false;
+        for(var sample:KEEPSAKES) {
+            if(stack.is(sample.item())&&sample.tag().equals(stack.getTag()))
+                return !stack.save(new CompoundTag()).contains("ForgeCaps");
+        }
+        return false;
     }
 
     private static void put(NonNullList<ItemStack> inventory,ItemStack item,Random random) {

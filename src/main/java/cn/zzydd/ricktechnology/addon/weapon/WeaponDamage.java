@@ -1,4 +1,4 @@
-/** 【主附属】复用本体 PortalSeveranceDamageSource；
+/** 【主附属】普通关门由本体结算。对生物的有限武器伤害不借用切割的无敌绕过标签。
  * 伤害域仅由本类建立，WeaponAbsorptionMixin/WeaponPlayerAbsorptionMixin、WeaponKnockbackMixin 与 VoidState 读取。
  * 联动：PortalBullet、WeaponProjectiles、WeaponService、PortalWeaponService、LaserPath、config/WeaponOptions、server/BindingStore。
  */
@@ -11,9 +11,10 @@ import cn.zzydd.ricktechnology.addon.config.AddonConfig;
 import cn.zzydd.ricktechnology.addon.config.WeaponOptions;
 import cn.zzydd.ricktechnology.addon.phase.VoidState;
 import cn.zzydd.ricktechnology.addon.server.ServerRuntime;
-import cn.zzydd.ricktechnology.addon.upgrade.ModuleStore;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -21,6 +22,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.EnderDragonPart;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -30,8 +32,12 @@ import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-/** Native severance damage, with a scoped exception for same-phase combat and absorption. */
+/** Shared server-side combat policy. The actual player or resident retains damage ownership. */
 public final class WeaponDamage {
+    // Keep only the key. EntityType.is reads the current holder tags even after a server data-pack reload.
+    private static final TagKey<EntityType<?>> BOSSES=TagKey.create(Registries.ENTITY_TYPE,new ResourceLocation("forge","bosses"));
+    static final ResourceKey<DamageType> WEAPON=ResourceKey.create(Registries.DAMAGE_TYPE,
+        new ResourceLocation("rick_technology_addon","portal_weapon"));
     // Server thread, scoped to portal attacks. Weak entity keys also release removed targets.
     private static final WeakHashMap<LivingEntity,Integer> PORTAL_HIT_TICKS=new WeakHashMap<>();
     private record HitContext(LivingEntity target,DamageSource source,boolean voidPhase,boolean laser,boolean execute,boolean ignoreArmor) {}
@@ -46,7 +52,23 @@ public final class WeaponDamage {
     }
     /** WeaponService and blast use the same reload snapshot for target classification and amounts. */
     static boolean boss(LivingEntity target,WeaponOptions options){
-        return options.bossEntityIds().contains(BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString());
+        var type=target.getType();
+        return options.bossEntityIds().contains(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString())
+            ||options.weaponUseBossTag()&&type.is(BOSSES);
+    }
+
+    // Classify exactly once per candidate. The resident's reduced rate against players is an
+    // independent rule: it must not inherit changes to blast centres or executions against bosses.
+    private enum Kind {
+        MOB, BOSS, PLAYER, RESIDENT_PLAYER;
+        boolean player(){return this==PLAYER||this==RESIDENT_PLAYER;}
+        boolean reduced(){return this==BOSS||this==RESIDENT_PLAYER;}
+        double single(WeaponOptions options){return reduced()?options.bossSingleDamage():options.singleDamage();}
+    }
+    private static Kind kind(LivingEntity target,WeaponOptions options,boolean resident){
+        if(resident&&target instanceof Player)return Kind.RESIDENT_PLAYER;
+        if(boss(target,options))return Kind.BOSS;
+        return target instanceof Player?Kind.PLAYER:Kind.MOB;
     }
     public static boolean canHit(ServerPlayer shooter,Entity candidate,boolean shooterVoid){
         return shooter!=null&&canHit(shooter.serverLevel(),shooter.getUUID(),candidate,shooterVoid);
@@ -61,12 +83,8 @@ public final class WeaponDamage {
             ServerPlayer owner=level.getServer().getPlayerList().getPlayer(shooter);
             // A departed shooter has no live team/friendly-fire authority; keep players protected.
             if(owner==null||!owner.canHarmPlayer(player))return false;
-            // Only checked for an actual candidate hit, never as an inventory tick scan.
-            for(int slot=0;slot<player.getInventory().getContainerSize();slot++)
-                if(ModuleStore.antiCrush(player.getInventory().getItem(slot)))return false;
-        }else{
-            for(var stack:target.getAllSlots())if(ModuleStore.antiCrush(stack))return false;
         }
+        // UpgradePortals owns ordinary closing protection. A carried gun grants no combat immunity.
         var store=ServerRuntime.get(level.getServer()).store();
         return store.get(shooter,EntityIdentity.existing(target))==null;
     }
@@ -74,7 +92,7 @@ public final class WeaponDamage {
     public static boolean hit(ServerPlayer shooter,LivingEntity target,boolean shooterVoid,double damageFraction,double executeFraction){
         return shooter!=null&&hit(shooter.serverLevel(),shooter.getUUID(),target,shooterVoid,damageFraction,executeFraction);
     }
-    /** WeaponService's continuous laser is the sole caller allowed to suppress impact knockback. */
+    /** Explicit fraction overloads retain their existing meaning for players. */
     public static boolean laserHit(ServerPlayer shooter,LivingEntity target,boolean shooterVoid,double damageFraction,double executeFraction){
         return shooter!=null&&laserHit(shooter,shooter.serverLevel(),target,shooterVoid,damageFraction,executeFraction);
     }
@@ -82,22 +100,47 @@ public final class WeaponDamage {
     public static boolean laserHit(ServerPlayer shooter,ServerLevel level,LivingEntity target,boolean shooterVoid,double damageFraction,double executeFraction){
         return laserHit(shooter,level,target,shooterVoid,damageFraction,executeFraction,AddonConfig.weapons().weaponIgnoreArmor());
     }
-    /** WeaponService supplies its tick snapshot so a reload cannot change mitigation halfway through billing. */
     public static boolean laserHit(ServerPlayer shooter,ServerLevel level,LivingEntity target,boolean shooterVoid,double damageFraction,double executeFraction,boolean ignoreArmor){
-        return shooter!=null&&level!=null&&level.getServer()==shooter.serverLevel().getServer()
-            &&hit(level,shooter.getUUID(),target,shooterVoid,damageFraction,executeFraction,true,ignoreArmor);
+        if(shooter==null||level==null||level.getServer()!=shooter.serverLevel().getServer()
+                ||!canHit(level,shooter.getUUID(),target,shooterVoid))return false;
+        var options=AddonConfig.weapons();
+        return ranged(target,kind(target,options,false),options,shooter,null,shooterVoid,damageFraction,executeFraction,true,ignoreArmor);
     }
     static boolean hit(ServerLevel level,UUID owner,LivingEntity target,boolean shooterVoid,double damageFraction,double executeFraction){
-        return hit(level,owner,target,shooterVoid,damageFraction,executeFraction,false,AddonConfig.weapons().weaponIgnoreArmor());
-    }
-    private static boolean hit(ServerLevel level,UUID owner,LivingEntity target,boolean shooterVoid,double damageFraction,double executeFraction,boolean laser,boolean ignoreArmor){
         if(!canHit(level,owner,target,shooterVoid))return false;
-        var holder=level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(ModDamageTypes.PORTAL_SEVERANCE);
-        var source=new PortalSeveranceDamageSource(holder,level.getServer().getPlayerList().getPlayer(owner));
-        return apply(target,shooterVoid,damageFraction,executeFraction,laser,ignoreArmor,source,false);
+        var options=AddonConfig.weapons();
+        return ranged(target,kind(target,options,false),options,level.getServer().getPlayerList().getPlayer(owner),null,
+            shooterVoid,damageFraction,executeFraction,false,options.weaponIgnoreArmor());
     }
-    /** PortalWeaponService preserves native severance geometry/source and reuses blast-center policy.
-     * This entry owns the same mitigation, absorption, void and boss boundaries as every other weapon. */
+    /** One snapshot prices this tick and supplies both the damage and armor policy for all its targets. */
+    static boolean laserHit(ServerPlayer shooter,ServerLevel level,LivingEntity target,boolean phase,int stage,double attenuation,WeaponOptions options){
+        if(level.getServer()!=shooter.server||!canHit(level,shooter.getUUID(),target,phase))return false;
+        return laser(shooter,target,phase,kind(target,options,false),stage,attenuation,options);
+    }
+    private static boolean laser(LivingEntity shooter,LivingEntity target,boolean phase,Kind kind,int stage,double attenuation,WeaponOptions options){
+        double rate=kind.reduced()?options.bossLaserDamageForStage(stage):options.laserDamageForStage(stage);
+        return ranged(target,kind,options,shooter,null,phase,rate/options.singleIntervalTicks()*.90*attenuation,
+            rate*attenuation,true,options.weaponIgnoreArmor());
+    }
+    private static boolean ranged(LivingEntity target,Kind kind,WeaponOptions options,Entity owner,Entity projectile,
+                                  boolean phase,double damage,double execute,boolean laser,boolean ignoreArmor){
+        var registry=target.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
+        if(kind.player()){
+            var source=new PortalSeveranceDamageSource(registry.getHolderOrThrow(ModDamageTypes.PORTAL_SEVERANCE),owner);
+            return apply(target,phase,target.getMaxHealth(),damage,execute,laser,ignoreArmor,source,false);
+        }
+        // The old severance holder bypassed spawn protection and totems even for non-lethal hits.
+        // Keep the real bullet for native arrow checks. Beams have no projectile entity.
+        var source=new DamageSource(registry.getHolderOrThrow(WEAPON),projectile==null?owner:projectile,owner){
+            @Override public boolean is(TagKey<DamageType> tag){
+                return tag.equals(DamageTypeTags.IS_PROJECTILE)||super.is(tag);
+            }
+        };
+        double maximum=target.getMaxHealth();
+        return apply(target,phase,kind==Kind.MOB?options.ordinaryHealth(maximum):maximum,damage,0,laser,ignoreArmor,source,false);
+    }
+    /** Keep the native intersection, payment and owner checks. A paid cut executes ordinary
+     * mobs; against a boss it is a finite centre hit without the native bypass tags. */
     static boolean portalHit(ServerLevel level,UUID owner,LivingEntity target,boolean phase,WeaponOptions options,DamageSource source){
         // Vanilla permits only excess damage from a stronger source in this half of its hurt timer.
         // Traps honor the full native window, including damage tagged to bypass cooldown.
@@ -105,23 +148,26 @@ public final class WeaponDamage {
         int tick=level.getServer().getTickCount();
         if(Integer.valueOf(tick).equals(PORTAL_HIT_TICKS.get(target)))return false;
         boolean boss=boss(target,options);
-        double single=boss?options.bossSingleDamage():options.singleDamage();
         // Reserve before hurt() because damage and death listeners can synchronously close another pair.
         PORTAL_HIT_TICKS.put(target,tick);
         boolean damaged=false;
         try {
-            damaged=apply(target,phase,blastDamage(single,boss,0),single,false,options.weaponIgnoreArmor(),source,true);
+            if(boss){
+                var holder=level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(WEAPON);
+                source=new DamageSource(holder,source.getEntity());
+            }
+            damaged=apply(target,phase,target.getMaxHealth(),boss?blastDamage(options.bossSingleDamage(),true,0):Double.MAX_VALUE,
+                boss?0:options.singleDamage(),false,options.weaponIgnoreArmor(),source,true);
             return damaged;
         } finally {
             if(!damaged)PORTAL_HIT_TICKS.remove(target);
         }
     }
-    private static boolean apply(LivingEntity target,boolean shooterVoid,double damageFraction,double executeFraction,
+    private static boolean apply(LivingEntity target,boolean shooterVoid,double maximum,double damageFraction,double executeFraction,
                                  boolean laser,boolean ignoreArmor,DamageSource source,boolean portal){
         if(!Double.isFinite(damageFraction)||!Double.isFinite(executeFraction)||damageFraction<=0)return false;
-        float maximum=target.getMaxHealth();
-        if(!(maximum>0)||!Float.isFinite(maximum))return false;
-        boolean execute=target.getHealth()<=maximum*executeFraction;
+        if(!(maximum>0)||!Double.isFinite(maximum))return false;
+        boolean execute=executeFraction>0&&target.getHealth()<=maximum*executeFraction;
         float amount=execute?Float.MAX_VALUE:(float)Math.min(Float.MAX_VALUE,maximum*damageFraction);
         HitContext prior=CURRENT.get();
         int oldInvulnerability=target.invulnerableTime;
@@ -181,9 +227,15 @@ public final class WeaponDamage {
         HitContext hit=CURRENT.get();return hit!=null&&hit.target()==target&&hit.source()==source&&hit.laser();
     }
     static boolean single(ServerLevel level,UUID shooter,LivingEntity target,boolean phase){
+        return single(level,shooter,target,phase,null);
+    }
+    static boolean single(ServerLevel level,UUID shooter,LivingEntity target,boolean phase,PortalBullet bullet){
+        if(!canHit(level,shooter,target,phase))return false;
         var options=AddonConfig.weapons();
-        double fraction=boss(target,options)?options.bossSingleDamage():options.singleDamage();
-        return hit(level,shooter,target,phase,fraction,fraction,false,options.weaponIgnoreArmor());
+        var kind=kind(target,options,false);
+        double fraction=kind.single(options);
+        return ranged(target,kind,options,level.getServer().getPlayerList().getPlayer(shooter),bullet,
+            phase,fraction,fraction,false,options.weaponIgnoreArmor());
     }
 
     public static boolean citadelCanHit(LivingEntity shooter, Entity candidate) {
@@ -191,68 +243,56 @@ public final class WeaponDamage {
         if(!(shooter.level() instanceof ServerLevel level)||target==null||target==shooter||!target.isAlive()
             ||target.isRemoved()||target.isSpectator()||target.level()!=level||VoidState.differs(shooter,target))return false;
         if(shooter.isAlliedTo(target)&&(shooter.getTeam()==null||!shooter.getTeam().isAllowFriendlyFire()))return false;
-        if(target instanceof Player player){
-            for(int slot=0;slot<player.getInventory().getContainerSize();slot++)
-                if(ModuleStore.antiCrush(player.getInventory().getItem(slot)))return false;
-        }else{
-            for(var stack:target.getAllSlots())if(ModuleStore.antiCrush(stack))return false;
-        }
         return ServerRuntime.get(level.getServer()).store().get(shooter.getUUID(),EntityIdentity.existing(target))==null;
     }
 
     public static boolean citadelSingle(LivingEntity shooter, LivingEntity target) {
+        if(!citadelCanHit(shooter,target))return false;
         var options=AddonConfig.weapons();
-        double fraction=citadelBossRate(target,options)?options.bossSingleDamage():options.singleDamage();
-        return citadelHit(shooter,target,fraction,fraction,false,options);
+        var kind=kind(target,options,true);
+        double fraction=kind.single(options);
+        return ranged(target,kind,options,shooter,null,VoidState.active(shooter),fraction,fraction,false,options.weaponIgnoreArmor());
     }
 
     public static boolean citadelLaser(LivingEntity shooter, LivingEntity target, int stage) {
-        var options=AddonConfig.weapons();
-        double fraction=citadelBossRate(target,options)?options.bossLaserDamageForStage(stage):options.laserDamageForStage(stage);
-        return citadelHit(shooter,target,fraction/options.singleIntervalTicks()*.90,fraction,true,options);
+        return citadelLaser(shooter,target,stage,AddonConfig.weapons());
+    }
+    public static boolean citadelLaser(LivingEntity shooter,LivingEntity target,int stage,WeaponOptions options){
+        if(!citadelCanHit(shooter,target))return false;
+        return laser(shooter,target,VoidState.active(shooter),kind(target,options,true),stage,1,options);
     }
 
     public static void citadelBlast(LivingEntity shooter, Vec3 center) {
         if(!(shooter.level() instanceof ServerLevel level))return;
-        var options=AddonConfig.weapons();
-        double inner=options.blastRadius(),middle=inner+1.5,outer=inner+3;
-        for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,new AABB(center,center).inflate(outer),
-            candidate->citadelCanHit(shooter,candidate))){
-            double distance=distanceToBox(center,target.getBoundingBox());
-            if(distance>outer)continue;
-            boolean boss=citadelBossRate(target,options);
-            double single=boss?options.bossSingleDamage():options.singleDamage();
-            int band=distance<=inner?0:distance<=middle?1:2;
-            citadelHit(shooter,target,blastDamage(single,boss,band),single*(band==0?1:band==1?.6:.3),false,options);
-        }
-    }
-
-    private static boolean citadelBossRate(LivingEntity target,WeaponOptions options){
-        return target instanceof Player||boss(target,options);
-    }
-
-    private static boolean citadelHit(LivingEntity shooter,LivingEntity target,double damage,double execute,boolean laser,
-                                      WeaponOptions options){
-        if(!citadelCanHit(shooter,target))return false;
-        var holder=shooter.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(ModDamageTypes.PORTAL_SEVERANCE);
-        return apply(target,VoidState.active(shooter),damage,execute,laser,options.weaponIgnoreArmor(),new PortalSeveranceDamageSource(holder,shooter),false);
+        blast(level,shooter.getUUID(),center,VoidState.active(shooter),null,shooter);
     }
     static void blast(ServerLevel level,UUID shooter,Vec3 center,boolean phase){
+        blast(level,shooter,center,phase,null,null);
+    }
+    static void blast(ServerLevel level,UUID shooter,Vec3 center,boolean phase,PortalBullet bullet){
+        blast(level,shooter,center,phase,bullet,null);
+    }
+    private static void blast(ServerLevel level,UUID shooter,Vec3 center,boolean phase,PortalBullet bullet,LivingEntity resident){
         var options=AddonConfig.weapons();
         double inner=options.blastRadius(),middle=inner+1.5,outer=inner+3;
         AABB area=new AABB(center,center).inflate(outer);
-        for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,area,e->canHit(level,shooter,e,phase))){
+        // Recheck eligibility just before each hit: an earlier victim's event can change the team,
+        // phase or online state of the next one, even on the same server thread.
+        for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,area)){
             double distance=distanceToBox(center,target.getBoundingBox());
             if(distance>outer)continue;
-            boolean boss=boss(target,options);
-            double single=boss?options.bossSingleDamage():options.singleDamage();
+            if(resident==null?!canHit(level,shooter,target,phase):!citadelCanHit(resident,target))continue;
+            Kind kind=kind(target,options,resident!=null);
+            double single=kind.single(options);
             int band=distance<=inner?0:distance<=middle?1:2;
-            double damage=blastDamage(single,boss,band),execute=single*(band==0?1:band==1?.6:.3);
-            hit(level,shooter,target,phase,damage,execute,false,options.weaponIgnoreArmor());
+            double damage=band==0&&kind.player()?(kind==Kind.PLAYER?Double.MAX_VALUE:single*5)
+                :blastDamage(single,kind.reduced(),band);
+            var owner=resident==null?level.getServer().getPlayerList().getPlayer(shooter):resident;
+            ranged(target,kind,options,owner,bullet,phase,damage,single*(band==0?1:band==1?.6:.3),false,options.weaponIgnoreArmor());
         }
     }
     static double blastDamage(double single,boolean boss,int band){
-        return band==0?(boss?single*5:Double.MAX_VALUE):band==1?single*2:single;
+        return band==0?single*(boss?2:3):band==1?single*2:single;
     }
     static double distanceToBox(Vec3 point,AABB box){
         double x=Math.max(box.minX,Math.min(box.maxX,point.x)),y=Math.max(box.minY,Math.min(box.maxY,point.y)),z=Math.max(box.minZ,Math.min(box.maxZ,point.z));

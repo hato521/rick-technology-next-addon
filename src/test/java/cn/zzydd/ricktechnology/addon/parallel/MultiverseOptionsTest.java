@@ -121,6 +121,10 @@ public final class MultiverseOptionsTest {
         assert !templates.get("parallelCollapseDepthMax").contains(suffix);
         assert templates.get("parallelCategoryTimeWeight").contains(suffix);
         assert templates.get("parallelCategoryGravityWeight").startsWith("# 通用类别相对权重：本项GRAVITY\n");
+        assert templates.get("parallelGravityLowWeight").contains("Double 高重力（1.2倍）");
+        old.append("# 我的重力说明\n# 重力子项相对权重：Low半重力、Double双倍重力，不覆盖实体基础属性；本项LOW，0禁用；同组全0则整组恢复默认；数值 0.0～10000.0，默认/非法值 1.0；")
+            .append(suffix).append("。\nparallelGravityLowWeight = 0.20\n\n")
+            .append("# 重力子项相对权重：本项DOUBLE\nparallelGravityDoubleWeight = 7.00 # 原有权重\n\n");
         assert templates.get("parallelTimeNightWeight").startsWith("# 时间子项相对权重：本项NIGHT\n");
         assert templates.get("parallelVisualLilacWeight").startsWith("# 视觉子项相对权重：本项LILAC\n");
         old.append("# 时间子项相对权重：Day永昼、Night永夜、Long四倍昼夜；本项NIGHT，0禁用；同组全0则整组恢复默认；数值 0.0～10000.0，默认/非法值 1.0；")
@@ -137,6 +141,10 @@ public final class MultiverseOptionsTest {
         assert !rewritten.contains("parallelNetherLaboratoryHeight");
         assert rewritten.contains("# 我的自定义说明") && rewritten.contains("parallelMacroChance = 0.42 # 保留数值");
         assert rewritten.contains("# 时间子项相对权重：本项NIGHT\nparallelTimeNightWeight = 2.0 # 我的权重");
+        assert !rewritten.contains("Double双倍重力") && rewritten.contains("Double 高重力（1.2倍）");
+        assert rewritten.contains("# 我的重力说明") && rewritten.contains("parallelGravityLowWeight = 0.20");
+        assert rewritten.contains("parallelGravityDoubleWeight = 7.00 # 原有权重");
+        assert result.settings().multiverse().gravityWeight("DOUBLE") == 7;
         assert !rewritten.contains("出现率与数量各保留此比例");
         assert rewritten.contains("parallelOrdinaryRetention = 0.70");
         AddonConfigFile.read(file);

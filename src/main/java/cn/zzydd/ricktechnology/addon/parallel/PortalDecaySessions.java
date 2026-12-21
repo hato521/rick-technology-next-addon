@@ -9,6 +9,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import java.util.*;
 
 /** NativePortalEvents scopes the actual crossing; ExpeditionService records only committed returns.
@@ -52,7 +53,11 @@ public final class PortalDecaySessions {
     static void committed(CompoundTag portalData,UUID player,List<ItemStack> groups) {
         if(groups.isEmpty())return;
         var known=exemptions(portalData,player);
-        for(ItemStack group:groups)if(known.stream().noneMatch(item->ItemStack.isSameItemSameTags(item,group)))known.add(group.copyWithCount(1));
+        // The index lasts for this commit only. Keep the saved list in its original
+        // order and use the same native item, tag and Forge capability check as decay.
+        var seen=ItemStackLinkedSet.createTypeAndTagSet();
+        seen.addAll(known);
+        for(ItemStack group:groups)if(seen.add(group))known.add(group.copyWithCount(1));
         var items=new ListTag();for(ItemStack item:known)items.add(item.save(new CompoundTag()));
         var rows=portalData.getCompound(KEY);rows.put(player.toString(),items);portalData.put(KEY,rows);
     }

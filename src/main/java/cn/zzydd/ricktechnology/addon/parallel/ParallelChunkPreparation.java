@@ -50,11 +50,11 @@ public final class ParallelChunkPreparation {
             var before=MacroTerrain.begin(chunk,entry,state,MacroTerrain.Phase.BEFORE_RUINS);
             steps(before,executor).thenComposeAsync(ignored->{
                 ParallelChunkRules.resources(chunk,entry,options,state.getBoolean("mirrored"),state);
-                var after=MacroTerrain.begin(chunk,entry,state,MacroTerrain.Phase.AFTER_RUINS);
-                return steps(after,executor).thenComposeAsync(afterIgnored->{
-                    var commit=MacroTerrain.commit(before,after);
-                    return commit.ready().thenRunAsync(commit::finish,executor);
-                },executor);
+                // 前后两种地貌互斥。小遗迹永远处理一次，最后由唯一的写入任务提交照明。
+                if (before != null) return light(before, executor);
+                var flood = MacroTerrain.begin(chunk, entry, state, MacroTerrain.Phase.AFTER_RUINS);
+                if (flood == null) return CompletableFuture.completedFuture(null);
+                return steps(flood, executor).thenComposeAsync(ready -> light(flood, executor), executor);
             },executor).whenCompleteAsync((ignored,error)->{
                 if(error!=null){failed(level,parent,result,error);return;}
                 state.putBoolean("complete",true);chunk.setUnsaved(true);
@@ -64,17 +64,21 @@ public final class ParallelChunkPreparation {
         }catch(Throwable error){failed(level,parent,result,error);}
         return result;
     }
+    private static CompletableFuture<Void> light(MacroTerrainTask task, Executor executor) {
+        return task.submitLighting().thenRunAsync(task::finish, executor);
+    }
     private static CompletableFuture<Void> steps(MacroTerrainTask task,Executor executor) {
+        if (task == null) return CompletableFuture.completedFuture(null);
         var done=new CompletableFuture<Void>();
         class Slice implements Runnable {
             @Override public void run() {
                 try {
-                    if(!task.dataReady())task.stepData(1);
+                    task.stepData();
                     if(task.dataReady())done.complete(null);else executor.execute(this);
                 }catch(Throwable failure){done.completeExceptionally(failure);}
             }
         }
-        if(task.dataReady())done.complete(null);else executor.execute(new Slice());
+        executor.execute(new Slice());
         return done;
     }
     private static void failed(ServerLevel level,ChunkAccess parent,CompletableFuture<ChunkAccess> result,Throwable error) {

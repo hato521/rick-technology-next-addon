@@ -41,13 +41,36 @@ public final class UpgradePower {
     public static int configuredFluidCost() {
         Integer cost=COST_POLICY.get();return cost!=null?cost:AddonConfig.settings().modules().fuelCost();
     }
+    /** ModuleOpeningAccount and the universe tooltip share this choice. No partial FE payment.
+     * A zero replacement rate means this gun has no matching module, not a free opening. */
+    public record OpeningPrice(long energy, long fluid, boolean compensated) {
+        public boolean coveredBy(long charge, long available) {
+            return charge >= energy && available >= fluid;
+        }
+    }
+    public static OpeningPrice quote(int uses, int perPortalFE, long charge, int replacementRate) {
+        long energy=(long)uses*perPortalFE;
+        if (charge<energy && replacementRate>0) return new OpeningPrice(0,(long)uses*replacementRate,true);
+        return new OpeningPrice(energy,uses,false);
+    }
+    private static OpeningPrice quote(ItemStack stack, PortalGunItem gun, int uses, int charge) {
+        int perPortalFE=gun.tier().defaultOpenEnergyCost();
+        int rate=charge<(long)uses*perPortalFE && ModuleStore.supported(stack) && ModuleStore.reagent(stack)
+                ? configuredFluidCost() : 0;
+        return quote(uses,perPortalFE,charge,rate);
+    }
     /** Zero means ordinary power; a positive value includes the native one-fluid charge. */
     public static int fuelCost(ItemStack stack) {
-        int cost=configuredFluidCost()*openUses(stack);
-        return ModuleStore.supported(stack)&&PortalGunData.energy(stack)<requiredEnergy(stack)
-            &&ModuleOverload.available(stack)>=cost&&ModuleStore.reagent(stack)?cost:0;
+        if (!(stack.getItem() instanceof PortalGunItem gun)) return 0;
+        int energy=PortalGunData.energy(stack);
+        var price=quote(stack,gun,openUses(stack),energy);
+        return price.compensated() && price.coveredBy(energy,ModuleOverload.available(stack)) ? (int)price.fluid() : 0;
     }
-    private static int openUses(ItemStack stack){return PortalWeaponService.mode(stack)?PortalWeaponService.OPEN_USES:1;}
+    private static int openUses(ItemStack stack){
+        var scope=PortalHooks.active();
+        if (scope!=null && scope.gun==stack && scope.openingUses>1) return scope.openingUses;
+        return PortalWeaponService.mode(stack)?PortalWeaponService.OPEN_USES:1;
+    }
     private static long requiredEnergy(ItemStack stack){
         return stack.getItem() instanceof PortalGunItem gun?(long)gun.tier().defaultOpenEnergyCost()*openUses(stack):Long.MAX_VALUE;
     }
@@ -55,10 +78,13 @@ public final class UpgradePower {
      * Feedback must use the same affordability rule as firing without logging or faking energy.
      */
     public static boolean canPayForShot(ItemStack stack) {
-        if (!(stack.getItem() instanceof PortalGunItem gun)) return false;
-        if (PortalGunData.energy(stack) >= requiredEnergy(stack))
-            return ModuleOverload.available(stack) >= openUses(stack);
-        return fuelCost(stack) > 0;
+        return canPayForShot(stack,openUses(stack));
+    }
+    /** UniverseTravel 先核整笔，缺电代偿不与部分 FE 拼单。紧急排序只看底价。 */
+    public static boolean canPayForShot(ItemStack stack, int uses) {
+        if (!(stack.getItem() instanceof PortalGunItem gun) || uses<1) return false;
+        int energy=PortalGunData.energy(stack);
+        return quote(stack,gun,uses,energy).coveredBy(energy,ModuleOverload.available(stack));
     }
     /** Native gates still compare one shot; expose zero when the complete weapon bill is unaffordable. */
     public static int fluidForGate(ItemStack stack,int real){
@@ -71,7 +97,7 @@ public final class UpgradePower {
             Diagnostics.info("MODULE_FUEL_POWER_ALLOWED","actualEnergy",real,"fluid",ModuleOverload.available(stack),"fluidCost",cost,"extraUses",cost-1);
             return ((PortalGunItem)stack.getItem()).tier().defaultOpenEnergyCost();
         }
-        return PortalWeaponService.mode(stack)&&real<requiredEnergy(stack)?0:real;
+        return openUses(stack)>1&&real<requiredEnergy(stack)?0:real;
     }
     public static boolean chargingWithFluid(ItemStack stack) {
         var scope=PortalHooks.active();return scope!=null&&scope.gun==stack&&scope.fuelCost>0;
@@ -79,7 +105,8 @@ public final class UpgradePower {
     public static int chargingFluidCost(ItemStack stack) {
         var scope=PortalHooks.active();
         if(scope==null||scope.gun!=stack)return 0;
-        return scope.fuelCost>0?scope.fuelCost:PortalWeaponService.trap(scope)?PortalWeaponService.OPEN_USES:0;
+        if (scope.fuelCost>0) return scope.fuelCost;
+        return PortalWeaponService.trap(scope)?PortalWeaponService.OPEN_USES:scope.openingUses;
     }
     /** Reservoir diagnostics must not call a six-use FE-supported weapon bill "fuel powered"
      * or refundable. The actual charge wrapper captured the same refund flag used by its ledger. */
@@ -88,10 +115,11 @@ public final class UpgradePower {
         return scope==null||scope.gun!=stack?AddonConfig.settings().moduleOverloadRefund()
             :scope.refundOverload&&scope.fuelCost==0&&!PortalWeaponService.trap(scope);
     }
-    /** Only adds the five extra debits at the native successful energy setter; no copied transaction. */
+    /** 只在本体成对提交时扣整笔，倍率先扩到 long。 */
     public static int chargingEnergy(ItemStack stack,int requested,PortalGunTier tier){
         var scope=PortalHooks.active();
-        return scope!=null&&scope.gun==stack&&PortalWeaponService.trap(scope)
-            ?(int)Math.max(0,(long)requested-(PortalWeaponService.OPEN_USES-1L)*tier.defaultOpenEnergyCost()):requested;
+        if (scope==null || scope.gun!=stack) return requested;
+        int uses=PortalWeaponService.trap(scope)?PortalWeaponService.OPEN_USES:scope.openingUses;
+        return Math.toIntExact((long)requested-(uses-1L)*tier.defaultOpenEnergyCost());
     }
 }

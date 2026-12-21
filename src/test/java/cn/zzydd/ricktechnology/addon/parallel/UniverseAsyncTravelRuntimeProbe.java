@@ -1,6 +1,8 @@
 package cn.zzydd.ricktechnology.addon.parallel;
 
 import cn.zzydd.mcmod.rick_technology.waypoint.PlayerPortalTarget;
+import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.Requested;
+import cn.zzydd.ricktechnology.addon.portal.PortalHooks;
 import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
 import cn.zzydd.mcmod.rick_technology.portal.PortalPairService;
 import cn.zzydd.mcmod.rick_technology.registry.ModItems;
@@ -123,14 +125,17 @@ public final class UniverseAsyncTravelRuntimeProbe {
         PortalGunData.setFluid(stack, 40, gun.tier());
         int energy = PortalGunData.energy(stack), fluid = PortalGunData.fluid(stack);
         var intent = requested.dimension();
+        var catalog=UniverseCatalog.get(server);
+        var existing=catalog.discovered(intent);
+        int price=cancel ? 0 : existing == null ? 8 : catalog.openingUses(existing.id());
         PlayerPortalTarget.save(player, requested, PlayerPortalTarget.distance(player));
         var blockers = cancel ? occupyMounts(server) : java.util.List.<UUID>of();
         var done = new CompletableFuture<Void>();
         var result = UniverseTravel.open(player, stack, requested, InteractionHand.MAIN_HAND, opened -> {
             try {
                 require(opened != cancel, cancel ? "Superseded intent or removed anchor must cancel preparation" : "Cold universe opens asynchronously");
-                require(PortalGunData.energy(stack) == energy - (cancel ? 0 : gun.tier().defaultOpenEnergyCost()), "One native energy charge only on success");
-                require(PortalGunData.fluid(stack) == fluid - (cancel ? 0 : 1), "One native fluid charge only on success");
+                require(PortalGunData.energy(stack) == energy - price * gun.tier().defaultOpenEnergyCost(), "One native energy charge at the full quote");
+                require(PortalGunData.fluid(stack) == fluid - price, "One native fluid charge at the full quote");
                 var resolved = UniverseRuntime.get(server).catalog().discovered(intent);
                 require(resolved != null && resolved.dimension().equals(PlayerPortalTarget.target(player, player.level().dimension().location()).dimension()),
                     "Preparation and cancellation retain the first resolved identity");
@@ -215,16 +220,19 @@ public final class UniverseAsyncTravelRuntimeProbe {
                 "Removing a physical anchor leaves the resident in place with effective parallel ability");
             var target=new PortalGunData.Target(8,150,8,entry.dimension(),false);
             require(UniverseTravel.select(player,stack,target.dimension()),"Resident can still locate a same-origin destination without the module");
-            require(UniverseTravel.open(player,stack,target,InteractionHand.MAIN_HAND,ignored->{},
-                (chosen,callback)->PortalPairService.OpenResult.PREPARING)==PortalPairService.OpenResult.PREPARING,
-                "Resident request passes admission after physical removal");
-            require(UniverseTravel.asyncTarget(stack,target).equals(target),"Resident async admission retains effective ability after removal");
+            var request=new Requested(player,stack,ModItems.RICK_PORTAL_GUN.get(),target,InteractionHand.MAIN_HAND);
+            require(UniverseTravel.open(player,stack,target,InteractionHand.MAIN_HAND,ignored->{},(chosen,callback)->{
+                require(UniverseTravel.reserveOpening(request,new PortalHooks.Scope(player,stack,new net.minecraft.nbt.CompoundTag())),
+                    "Resident fixture must attach the exact request used for revalidation");
+                return PortalPairService.OpenResult.PREPARING;
+            })==PortalPairService.OpenResult.PREPARING,"Resident request passes admission after physical removal");
+            require(UniverseTravel.asyncTarget(request,target).equals(target),"Resident async admission retains effective ability after removal");
             var resumed=new FakePlayer(parallel,profile);
             require(UniverseTravel.capable(resumed,new ItemStack(ModItems.RICK_PORTAL_GUN.get())),
                 "A reconstructed resident derives ability from current registered dimension without session state");
             require(NativeReturnPoints.returnNow(player)&&player.level()==server.overworld(),"Physical module removal never prevents actual native return");
             require(!UniverseTravel.capable(player,stack),"Effective resident ability ends on actual return to the native world");
-            require(!UniverseTravel.asyncTarget(stack,target).equals(target),"Returning home revokes pending module-free admission");
+            require(UniverseTravel.asyncTarget(request,target)==null,"Returning home revokes pending module-free admission");
             require("MODULE_REQUIRED".equals(UniverseTravel.accessError(player,stack,target.dimension(),UniverseRuntime.get(server).catalog())),
                 "Native-world location requests again require the physical anchor");
             require(UniverseTravel.open(player,stack,target,InteractionHand.MAIN_HAND,ignored->{},(chosen,callback)->{

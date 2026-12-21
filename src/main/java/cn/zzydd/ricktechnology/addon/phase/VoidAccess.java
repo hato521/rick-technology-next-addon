@@ -21,6 +21,8 @@ public interface VoidAccess {
     void rtaddon$voidBreaking(boolean allowed);
     Vec3 rtaddon$voidOrigin();
     void rtaddon$voidOrigin(Vec3 origin);
+    void rtaddon$voidSpeed(PhaseSpeedSample sample);
+    double rtaddon$voidReduction();
     boolean rtaddon$voidWall();
     void rtaddon$voidWall(boolean wall);
     boolean rtaddon$voidRecovery();

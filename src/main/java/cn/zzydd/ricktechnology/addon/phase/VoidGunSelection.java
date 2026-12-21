@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 /** Quotes in billing units (one ten-thousandth use), including the laser's smaller change. */
@@ -37,9 +38,12 @@ public final class VoidGunSelection {
 
     private static List<Draw> ranked(Inventory inventory, ItemStack pinned) {
         List<Draw> sources = new ArrayList<>();
+        // An inventory bridge can expose the same live stack twice. Never preflight that
+        // account twice and then fail after debiting the first share. Copies remain independent.
+        var seen = new IdentityHashMap<ItemStack, Boolean>(4);
         for (int slot = 0; slot <= 40; slot++) {
             ItemStack gun = phaseGun(inventory, slot);
-            if (gun.isEmpty()) continue;
+            if (gun.isEmpty() || seen.put(gun, Boolean.TRUE) != null) continue;
             BigDecimal units = balance(gun);
             if (units.signum() > 0) sources.add(new Draw(slot, gun, units));
         }

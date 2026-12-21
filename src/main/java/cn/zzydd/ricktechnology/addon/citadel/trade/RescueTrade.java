@@ -26,17 +26,21 @@ public final class RescueTrade {
         var record = ExpeditionService.record(buyer);
         if (!resident.isFieldResident() || !record.rescueAvailable()) return;
         boolean hasGun = hasCarriedGun(buyer);
-        var offer = hasGun ? null : CitadelTradeOffers.create(resident.rescuePrice(), CitadelTradeOffers.adapt(resident.getRandom()));
-        record.assignRescue(resident.getUUID(), offer == null ? null : offer.createTag());
+        if (hasGun) record.assignRescue(resident.getUUID(), null);
+        else if (!record.reassignRescue(resident.getUUID())) record.assignRescue(resident.getUUID(),
+                CitadelTradeOffers.create(resident.rescuePrice(), CitadelTradeOffers.adapt(resident.getRandom())).createTag());
         resident.refreshBuyerOffers(buyer);
         Diagnostics.debug("FIELD_RESCUE_CHECKED", "resident", resident.getUUID(), "buyer", buyer.getUUID(), "eligible", !hasGun);
     }
 
-    private static boolean hasCarriedGun(ServerPlayer buyer) {
+    public static boolean hasCarriedGun(ServerPlayer buyer) {
         var inventory = buyer.getInventory();
         if (EntityResolver.hasSupportedGun(inventory)) return true;
         CarriedScan scan = new CarriedScan();
         for (var root : inventory.items) if (scan.contains(root, 0)) return true;
+        for (var root : inventory.armor) if (scan.contains(root, 0)) return true;
+        if (scan.contains(buyer.containerMenu.getCarried(), 0)) return true;
+        for (int i = 1; i <= 4; i++) if (scan.contains(buyer.inventoryMenu.getSlot(i).getItem(), 0)) return true;
         if (scan.contains(buyer.getOffhandItem(), 0)) return true;
         try {
             for (var slot : CarriedEquipment.slots(buyer)) if (scan.contains(slot.get(), 0)) return true;
@@ -79,7 +83,10 @@ public final class RescueTrade {
         MerchantOffer merged = null;
         for (var offer : common) {
             if (offer.getResult().is(personal.getResult().getItem())) {
-                merged = offer.isOutOfStock() ? personal : offer;
+                // Preserve the old personal currencies if today's R07 is priced differently.
+                boolean samePrice = ItemStack.matches(offer.getBaseCostA(), personal.getBaseCostA())
+                        && ItemStack.matches(offer.getCostB(), personal.getCostB());
+                merged = offer.isOutOfStock() || !samePrice ? personal : offer;
                 rows.add(merged);
             } else rows.add(offer);
         }

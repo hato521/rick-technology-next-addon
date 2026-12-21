@@ -40,6 +40,20 @@ import cn.zzydd.ricktechnology.addon.research.Research;
 public final class EmergencyHeat {
     public static final String HEAT="rick_technology_addon:heat";
     private EmergencyHeat(){}
+    /** 按持有者的实际层数计价，满层惩罚仍只在 traversed 的首次本人通行时决定。 */
+    public static int surcharge(ServerPlayer player, ItemStack stack) {
+        var options = AddonConfig.settings().emergencyAftermath();
+        UUID gun = id(stack);
+        if (!options.enabled() || gun == null || !EntityResolver.supportedGun(stack)) return 0;
+        var ledger = HeatLedger.get(player.server);
+        if (!ledger.contains(gun)) return 0;
+        var state = ledger.read(gun, player.server.overworld().getGameTime(), options);
+        var meter = state.forHolder(Research.heat(player));
+        return surcharge(meter.layers(), meter.capacity());
+    }
+    static int surcharge(int layers, int capacity) {
+        return 2 * (int)Math.min(2, 3L * Math.max(0, Math.min(layers, capacity)) / capacity);
+    }
     /** NativePortalEvents supplies the actual live partner captured before native traversal.
      * Only the owner's first TELEPORTED on this pair counts; both endpoint NBTs retain it.
      */
@@ -60,6 +74,8 @@ public final class EmergencyHeat {
         var meter=next.meter();long penalty=next.penalty();boolean overheated=meter.debt()==0;
         if(overheated)AftermathEffects.apply(player,options);
         ledger.put(gun,next);
+        // Only FIRST above can reach this line. An actual overheat resets the meter to zero.
+        if (meter.overheats()) cn.zzydd.ricktechnology.addon.network.AddonNetwork.OwnerCue.FULL_HEAT.notifyOwner(player);
         for (var hand:net.minecraft.world.InteractionHand.values()) {
             var held=player.getItemInHand(hand);
             if (gun.equals(id(held))) cn.zzydd.mcmod.rick_technology.api.GunDisplay.operated(player,held,

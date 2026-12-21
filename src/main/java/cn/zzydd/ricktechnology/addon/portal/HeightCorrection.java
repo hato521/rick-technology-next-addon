@@ -6,7 +6,7 @@
  * {@code portal/PortalHooks.java}、{@code portal/SafeBlockPolicy.java}、{@code server/ServerRuntime.java}
  * {@code logging/ThreadCpuTime.java}
  * 反向引用（改接口/语义时同步核对）：
- * {@code portal/PortalHooks.java}、{@code portal/NativePortalEvents.java}
+ * {@code portal/NativePortalEvents.java}、{@code server/ServerEvents.java}
  * 此索引记录静态类型引用；事件、Mixin、资源和反射入口仍以对应注册点为准。
  */
 package cn.zzydd.ricktechnology.addon.portal;
@@ -15,7 +15,6 @@ import cn.zzydd.mcmod.rick_technology.item.gun.PortalGunData;
 import cn.zzydd.mcmod.rick_technology.portal.PortalPlacementService;
 import cn.zzydd.mcmod.rick_technology.portal.PortalExitSpace;
 import net.minecraft.core.Direction;
-import cn.zzydd.mcmod.rick_technology.portal.PortalStyle;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
 import cn.zzydd.ricktechnology.addon.config.AddonConfig;
 import cn.zzydd.ricktechnology.addon.core.HeightSearch;
@@ -30,8 +29,6 @@ import net.minecraft.server.level.ServerLevel;
  * are fixed, including when a vertical door is set against the inside of a shaft. The ticketed event retains native validation and rollback.
  */
 public final class HeightCorrection {
-    public record Request(PortalGunData.Target target,ServerLevel sourceLevel,
-            PortalPlacementService.Placement source,PortalStyle style,boolean bypassInterference) {}
     private HeightCorrection() {}
 
     /** Build only immutable player offsets before the first shot. No terrain or live world is retained. */
@@ -42,21 +39,20 @@ public final class HeightCorrection {
         Diagnostics.info("Y_SEARCH_GRID_READY","wallCandidates",wall,"floorCandidates",floor);
     }
 
-    public static void prepare(PortalHooks.Scope scope,PortalGunData.Target target,ServerLevel sourceLevel,
-            PortalPlacementService.Placement source,PortalStyle style,boolean bypass) {
-        if(scope==null)return;
-        scope.heightRequest=null;
-        if(!AddonConfig.settings().ySearchEnabled()||scope.metadata.getBoolean("emergency")||scope.metadata.getBoolean("skipY")
-            ||cn.zzydd.ricktechnology.addon.citadel.CitadelAccess.isCitadel(target.dimension()))return;
-        scope.heightRequest=new Request(target,sourceLevel,source,style,bypass);
+    // 保留 PreparingDestination 当时的目标。取票后以 TicketedDestination 的实际门位执行搜索。
+    static void prepare(PortalHooks.Scope scope, PortalGunData.Target target) {
+        if (scope == null) return;
+        boolean skip = !AddonConfig.settings().ySearchEnabled() || scope.metadata.getBoolean("emergency")
+                || scope.metadata.getBoolean("skipY") || cn.zzydd.ricktechnology.addon.citadel.CitadelAccess.isCitadel(target.dimension());
+        scope.heightTarget = skip ? null : target;
     }
 
     public static PortalPlacementService.Placement resolve(ServerLevel level,PortalPlacementService.Placement original,PortalHooks.Scope scope) {
-        if(scope==null||scope.heightRequest==null||!AddonConfig.settings().ySearchEnabled())return original;
+        var settings = AddonConfig.settings();
+        if (scope == null || scope.heightTarget == null || !settings.ySearchEnabled()) return original;
         long started=PerformanceTracker.begin();
         try {
-            var target=scope.heightRequest.target();
-            var settings=AddonConfig.settings();
+            var target = scope.heightTarget;
             int minimum=level.getMinBuildHeight();
             int ceiling=level.getMaxBuildHeight();
             if(level.dimensionType().hasCeiling())

@@ -1,11 +1,11 @@
-/** 【主附属】PortalEntityMixin 的局部门关闭模式读取防夹模块；moduleGun 元数据也供 EmergencyHeat 定位。
+/** 【主附属】NativePortalEvents 在本体 Closing 事件接入防夹模块；moduleGun 元数据也供 EmergencyHeat 定位。
  * 联动维护索引：以下路径相对 src/main/java/cn/zzydd/ricktechnology/addon/。
  * 本类直接引用：
  * {@code Diagnostics.java}、{@code upgrade/ModuleStore.java}、{@code portal/PortalHooks.java}
  * {@code server/RefundService.java}
  * 反向引用（改接口/语义时同步核对）：
  * {@code emergency/EmergencyHeat.java}、{@code emergency/EmergencyPassage.java}、{@code upgrade/ModuleStore.java}
- * {@code mixin/PortalEntityMixin.java}、{@code portal/PortalHooks.java}、{@code upgrade/UpgradeEvents.java}
+ * {@code portal/NativePortalEvents.java}、{@code portal/PortalHooks.java}、{@code upgrade/UpgradeEvents.java}
  * 此索引记录静态类型引用；事件、Mixin、资源和反射入口仍以对应注册点为准。
  */
 package cn.zzydd.ricktechnology.addon.upgrade;
@@ -18,6 +18,7 @@ import cn.zzydd.ricktechnology.addon.server.RefundService;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.common.extensions.IForgeEntity;
 import java.util.*;
 
 /** Weak live-portal index for immediate module propagation and weapon/PortalWeaponService's
@@ -37,30 +38,39 @@ public final class UpgradePortals {
         var map=LIVE.get(level.getServer());if(map!=null){map.remove(portal);if(map.isEmpty())LIVE.remove(level.getServer());}
     }
     public static void stop(MinecraftServer server){LIVE.remove(server);}
+    // Forge posts EntityJoinLevelEvent before insertion. A later listener can still veto it,
+    // with no matching leave event. A weak candidate is usable only after real world admission.
+    private static boolean live(PortalEntity p) {
+        return p!=null && !p.isRemoved() && ((IForgeEntity)(Object)p).isAddedToWorld();
+    }
     /** PortalWeaponService reuses this live-only weak index; no second pair/gun registry or world scan. */
     private static List<PortalEntity> matching(MinecraftServer server,java.util.function.Predicate<PortalEntity> test){
         var map=LIVE.get(server);if(map==null)return List.of();
-        return new ArrayList<>(map.keySet()).stream().filter(Objects::nonNull).filter(p->!p.isRemoved()).filter(test).toList();
+        return new ArrayList<>(map.keySet()).stream().filter(UpgradePortals::live).filter(test).toList();
     }
     public static List<PortalEntity> all(MinecraftServer server){return matching(server,p->true);}
-    public static List<PortalEntity> pair(MinecraftServer server,UUID pair){return matching(server,p->pair.equals(p.pairId()));}
+    /** Closing already supplies the two live objects. A missing registration invalidates the claim. */
+    public static UUID registeredGun(MinecraftServer server, PortalEntity portal) {
+        var entries = LIVE.get(server);
+        return entries == null || !live(portal) ? null : entries.get(portal);
+    }
     public static List<PortalEntity> owner(MinecraftServer server,UUID owner){return matching(server,p->owner.equals(p.ownerId()));}
     public static List<PortalEntity> gun(MinecraftServer server,UUID gun){
         return matching(server,p->PortalHooks.data(p).hasUUID(GUN)&&gun.equals(PortalHooks.data(p).getUUID(GUN)));
     }
     public static void modulesChanged(MinecraftServer server,UUID gun,boolean safe) {
         var map=LIVE.get(server);if(map==null)return;int changed=0;
-        for(var row:map.entrySet())if(row.getKey()!=null&&!row.getKey().isRemoved()&&gun.equals(row.getValue())) {
+        for(var row:map.entrySet())if(live(row.getKey())&&gun.equals(row.getValue())) {
             PortalHooks.data(row.getKey()).putBoolean(SAFE,safe);changed++;
         }
         Diagnostics.info("MODULE_PORTALS_UPDATED","gun",gun,"antiCrush",safe,"endpoints",changed);
     }
-    public static PortalClosingDamageMode closingMode(PortalEntity portal,PortalClosingDamageMode nativeMode) {
-        if(nativeMode==PortalClosingDamageMode.OFF||!antiCrush(portal))return nativeMode;
+    public static boolean protectsFromSeverance(PortalEntity portal, PortalClosingDamageMode nativeMode) {
+        if (nativeMode == PortalClosingDamageMode.OFF || !antiCrush(portal)) return false;
         var tag=PortalHooks.data(portal);
         Diagnostics.info("MODULE_CLOSING_PROTECTED","portal",portal.getUUID(),"pair",portal.pairId(),
             "gun",tag.getUUID(GUN),"nativeMode",nativeMode,"effectiveMode","OFF","globalConfigWritten",false);
-        return PortalClosingDamageMode.OFF;
+        return true;
     }
     /** Both clamp and final severance check the original gun's current module with the saved fallback. */
     public static boolean antiCrush(PortalEntity portal) {

@@ -1,11 +1,11 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["QSQ", "UPU", "ENE"],
+  "pattern": ["EPE", "AHA", "CNC"],
   "key": {
-    "Q": {"item": "rick_technology:quantum_locator_chip"},
-    "S": {"item": "rick_technology:space_stabilizer"},
-    "U": {"item": "rick_technology:super_aether"},
-    "P": {"item": "rick_technology:portal_core"},
+    "P": {"item": "minecraft:recovery_compass"},
+    "A": {"item": "rick_technology:sub_aether"},
+    "H": {"item": "minecraft:heart_of_the_sea"},
+    "C": {"item": "rick_technology:super_aether_crystal"},
     "E": {"item": "minecraft:echo_shard"},
     "N": {"item": "minecraft:nether_star"}
   },

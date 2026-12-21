@@ -10,8 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 /** Implemented on each portal: immutable emergency allow-list, lazily restored from its own NBT. */
 public interface PortalAccess {
-    UUID rtaddon$boundArrival();
-    void rtaddon$boundArrival(UUID selected);
+    void rtaddon$resetPolicy();
     Set<UUID> rtaddon$allowed();
     boolean rtaddon$logDenial(long tick);
 }

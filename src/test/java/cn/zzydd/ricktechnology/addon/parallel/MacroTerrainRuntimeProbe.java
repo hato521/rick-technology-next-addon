@@ -111,7 +111,8 @@ public final class MacroTerrainRuntimeProbe {
             CompoundTag originalHeights = input == null ? null : input.getCompound("Heightmaps").copy();
             var before = MacroTerrain.begin(fixture.chunk, entry, ParallelChunkState.state(fixture.chunk),
                 MacroTerrain.Phase.BEFORE_RUINS);
-            Cost first = measure(before, fixture.chunk);
+            require((before == null) == (macro == UniverseTraits.Macro.FLOOD), "only local terrain before ruins");
+            Cost first = before == null ? null : measure(before, fixture.chunk);
             if (macro == UniverseTraits.Macro.FLOOD) {
                 require(fixture.chunk.getBlockState(fixture.pos(0, height - 1, 0)).isAir(),
                     "BEFORE must not raise water");
@@ -121,7 +122,10 @@ public final class MacroTerrainRuntimeProbe {
             } else fixture.checkShape(fixture.chunk);
             var after = MacroTerrain.begin(fixture.chunk, entry, ParallelChunkState.state(fixture.chunk),
                 MacroTerrain.Phase.AFTER_RUINS);
-            Cost second = measure(after, fixture.chunk);
+            require((after == null) != (before == null), "one active terrain job per fixture");
+            Cost second = after == null ? null : measure(after, fixture.chunk);
+            if (second != null) require(second.counters().steps() == fixture.chunk.getSectionsCount() + 17,
+                "flood only scans sections, repairs heights and cleans metadata");
             fixture.checkData(fixture.chunk, true);
             require(input.getCompound("Heightmaps").equals(originalHeights),
                 "frozen source heightmaps must not alias the subsequently edited fixture");
@@ -229,6 +233,7 @@ public final class MacroTerrainRuntimeProbe {
         var phase = entry.traits().macro() == UniverseTraits.Macro.FLOOD
             ? MacroTerrain.Phase.AFTER_RUINS : MacroTerrain.Phase.BEFORE_RUINS;
         require(state.getBoolean(MacroTerrainTask.marker(phase)), "active macro phase finished");
+        require(state.getBoolean("macro_before_v1") != state.getBoolean("macro_flood_v1"), "only the active phase stamped");
         require(chunk.isLightCorrect(), "FULL publication waited for native lighting");
         require(!ParallelChunkPreparation.busy(level)
             && !ParallelChunkPreparation.suppressSave(level, chunk.getPos()), "no unfinished preparation/save hold");
@@ -258,7 +263,7 @@ public final class MacroTerrainRuntimeProbe {
             var marker = ParallelChunkState.state(chunk).copy();
             for (var phase : MacroTerrain.Phase.values()) {
                 var skipped = MacroTerrain.begin(chunk, entry, ParallelChunkState.state(chunk), phase);
-                require(skipped.complete() && skipped.stats().changedBlocks() == 0, "complete guard skips macro");
+                require(skipped == null, "complete guard skips macro");
             }
             var unchanged = ParallelChunkPreparation.prepare(level, chunk, entry, UniverseOptions.DEFAULTS,
                 ((ParallelChunkOwner)level.getChunkSource().chunkMap).rtaddon$chunkExecutor());
@@ -307,18 +312,16 @@ public final class MacroTerrainRuntimeProbe {
         int steps = 0;
         while (!task.dataReady()) {
             long previous = task.stats().cellVisits(), slice = System.nanoTime();
-            task.stepData(1);
+            task.stepData();
             maximum = Math.max(maximum, System.nanoTime() - slice);
             require(task.stats().cellVisits() - previous <= 4096, "at most one section per work unit");
             require(++steps <= chunk.getSectionsCount() + 34, "finite native data task work");
         }
         require(task.stats().waterSeeds() <= 80, "bounded initial fluid tick seeds");
         require(task.stats().cellVisits() <= (long)chunk.getHeight() * 256, "one column/section volume pass");
-        if (!task.complete()) {
-            boolean refused = false;
-            try { task.finish(); } catch (IllegalStateException expected) { refused = true; }
-            require(refused, "cannot finish data-only job before native lighting submission");
-        }
+        boolean refused = false;
+        try { task.finish(); } catch (IllegalStateException expected) { refused = true; }
+        require(refused, "cannot finish data-only job before native lighting submission");
         return new Cost(task.stats(), maximum, System.nanoTime() - start);
     }
 

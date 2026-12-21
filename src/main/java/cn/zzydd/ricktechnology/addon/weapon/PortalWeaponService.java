@@ -1,6 +1,8 @@
 package cn.zzydd.ricktechnology.addon.weapon;
 
+import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.CloseReason;
 import cn.zzydd.mcmod.rick_technology.api.PortalLifecycle.Closing;
+import cn.zzydd.mcmod.rick_technology.api.PortalSeverancePolicy;
 import cn.zzydd.mcmod.rick_technology.config.PortalClosingDamageMode;
 import cn.zzydd.mcmod.rick_technology.portal.*;
 import cn.zzydd.ricktechnology.addon.Diagnostics;
@@ -14,20 +16,19 @@ import net.minecraft.server.level.*;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import java.util.*;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * Native pair creation/animation/collision/severance remain authoritative.
  * Linked: PortalHooks/UpgradePower own the native successful charge; UpgradePortals supplies its
  * existing weak endpoint index; WeaponService/ModuleStore/WeaponEvents invalidate weapon authority.
- * NativePortalEvents attaches the paid weapon close scope; PortalWeaponMixin applies its configured damage.
+ * RickTechnologyAddon registers the transmission veto. NativePortalEvents attaches one attack
+ * to its own Closing event. The base keeps the real footprint, damage source and pair-wide deduplication.
  */
 public final class PortalWeaponService {
     public static final String TRAP="weaponTrap",PAID="weaponTrapPaid",INVALID="weaponTrapInvalid";
     public static final int OPEN_USES=6,COOLDOWN_TICKS=120; // Native one-use charge + five extra; six seconds.
-    private record Close(ServerPlayer player,UUID pair,Set<UUID> endpoints,Set<UUID> attempted,
-                         boolean phase,WeaponOptions options) {}
-    private static final ThreadLocal<Close> CLOSING=new ThreadLocal<>();
     private PortalWeaponService(){}
 
     public static boolean mode(ItemStack gun){
@@ -65,75 +66,100 @@ public final class PortalWeaponService {
         return trap(scope)?mode(scope.gun)&&!scope.metadata.getBoolean(INVALID)
             :!ModuleStore.lethalActive(scope.gun)||scope.metadata.getBoolean("emergency")&&!mode(scope.gun);
     }
-    /** Capture phase at input, then revalidate paid authority before any same-tick terminal strikes. */
-    public static void ownerClosing(Closing event, ServerPlayer player, UUID pair) {
-        Set<UUID> endpoints = armedEndpoints(player, pair);
-        if (endpoints.isEmpty()) return;
-        Close active = new Close(player, pair, endpoints, new HashSet<>(), VoidState.active(player), AddonConfig.weapons());
-        var check = new CloseAuthority();
-        event.onSettlement(() -> check.armed = endpoints.equals(armedEndpoints(player, pair)));
-        event.addScope(() -> {
-            Close previous = CLOSING.get();
-            if (check.armed) CLOSING.set(active); else CLOSING.remove();
-            return () -> {
-                try {
-                    if (check.armed) Diagnostics.info("PORTAL_WEAPON_CLOSED","owner",player.getUUID(),
-                        "pair",pair,"targets",active.attempted().size());
-                } finally { restore(previous); }
-            };
-        });
-    }
-    private static final class CloseAuthority { private boolean armed; }
-    private static void restore(Close previous){if(previous==null)CLOSING.remove();else CLOSING.set(previous);}
-    private static Set<UUID> armedEndpoints(ServerPlayer player,UUID pair){
-        if(!player.isAlive()||player.isSpectator()||player.server.getPlayerList().getPlayer(player.getUUID())!=player)return Set.of();
-        List<PortalEntity> portals=UpgradePortals.pair(player.server,pair);
-        if(portals.size()!=2)return Set.of();
-        var a=portals.get(0);var b=portals.get(1);
-        if(!ready(a,player)||!ready(b,player)||PortalPairService.partner(a)!=b||PortalPairService.partner(b)!=a)return Set.of();
-        var tag=PortalHooks.data(a);var other=PortalHooks.data(b);
-        if(!tag.hasUUID(UpgradePortals.GUN)||!other.hasUUID(UpgradePortals.GUN)
-                ||!tag.getUUID(UpgradePortals.GUN).equals(other.getUUID(UpgradePortals.GUN)))return Set.of();
-        UUID gunId=tag.getUUID(UpgradePortals.GUN);
-        // Native creation owns an inventory/offhand stack, not a copied item or a second gun's mode.
-        for(int slot=0;slot<=40;slot++){
-            if(slot>=36&&slot<40)continue;
-            ItemStack gun=player.getInventory().getItem(slot);
-            if(mode(gun)&&gun.hasTag()&&gun.getTag().hasUUID(RefundService.GUN_ID)
-                    &&gunId.equals(gun.getTag().getUUID(RefundService.GUN_ID)))
-                return Set.of(a.getUUID(),b.getUUID());
+    /** Never fall back to native cutting on an unarmed, expired or replaced trap. */
+    public static void closing(Closing event) {
+        if (event.fullyFormed && event.reason == CloseReason.OWNER && event.closer instanceof ServerPlayer player) {
+            UUID gun = armedGun(player, event.endpoints);
+            if (gun != null) {
+                var attack = new Attack(player, event.endpoints, gun);
+                event.offerSeverance(attack);
+                event.onSettlement(attack::revalidate);
+                event.addScope(() -> attack::finish);
+                return;
+            }
         }
-        return Set.of();
+        event.protectFromSeverance((portal, mode) -> trap(portal) || UpgradePortals.protectsFromSeverance(portal, mode));
     }
+
+    /** Snapshot the shot at input. All same-tick closes recheck their authority before the first
+     * death callback can invalidate another pair. No ambient attack state can leak into a nested close. */
+    private static final class Attack implements PortalSeverancePolicy {
+        private final ServerPlayer player;
+        private final List<PortalEntity> endpoints;
+        private final UUID gun;
+        private final boolean phased;
+        private final WeaponOptions options;
+        private boolean armed;
+        private int attempts;
+
+        Attack(ServerPlayer player, List<PortalEntity> endpoints, UUID gun) {
+            this.player = player;
+            this.endpoints = endpoints;
+            this.gun = gun;
+            phased = VoidState.active(player);
+            options = AddonConfig.weapons();
+        }
+
+        void revalidate() {
+            armed = gun.equals(armedGun(player, endpoints));
+        }
+
+        @Override public PortalClosingDamageMode mode(PortalEntity portal, PortalClosingDamageMode configured) {
+            return armed && (portal == endpoints.get(0) || portal == endpoints.get(1))
+                    ? PortalClosingDamageMode.MAX : PortalClosingDamageMode.OFF;
+        }
+
+        @Override public boolean useFullFace() { return true; }
+
+        @Override public boolean canHit(PortalEntity portal, LivingEntity target) {
+            return armed && portal.level() instanceof ServerLevel level
+                    && WeaponDamage.canHit(level, player.getUUID(), target, phased)
+                    && !ServerRuntime.get(level.getServer()).allowedEntity(player.getUUID(), target);
+        }
+
+        @Override public boolean hurt(PortalEntity portal, LivingEntity target, DamageSource source) {
+            if (source.getEntity() != player || !canHit(portal, target)) return false;
+            attempts++;
+            return WeaponDamage.portalHit((ServerLevel) portal.level(), player.getUUID(), target, phased, options, source);
+        }
+
+        void finish() {
+            if (!armed) return;
+            armed = false;
+            Diagnostics.info("PORTAL_WEAPON_CLOSED", "owner", player.getUUID(),
+                    "pair", endpoints.get(0).pairId(), "targets", attempts);
+        }
+    }
+
+    /** Check the exact endpoints captured by the base, not a fresh search through every live gun.
+     * Only the actual original stack in the hotbar, inventory or offhand can arm this pair. */
+    private static UUID armedGun(ServerPlayer player, List<PortalEntity> endpoints) {
+        if (endpoints.size() != 2 || !player.isAlive() || player.isSpectator()
+                || player.server.getPlayerList().getPlayer(player.getUUID()) != player) return null;
+        var first = endpoints.get(0);
+        var second = endpoints.get(1);
+        if (!ready(first, player) || !ready(second, player) || !first.pairId().equals(second.pairId())
+                || PortalPairService.partner(first) != second || PortalPairService.partner(second) != first) return null;
+
+        UUID gun = UpgradePortals.registeredGun(player.server, first);
+        if (gun == null || !gun.equals(UpgradePortals.registeredGun(player.server, second))) return null;
+        for (var endpoint : endpoints) {
+            var metadata = PortalHooks.data(endpoint);
+            if (!metadata.hasUUID(UpgradePortals.GUN) || !gun.equals(metadata.getUUID(UpgradePortals.GUN))) return null;
+        }
+        for (int slot = 0; slot <= 40; slot++) {
+            if (slot >= 36 && slot < 40) continue;
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (mode(stack) && stack.hasTag() && stack.getTag().hasUUID(RefundService.GUN_ID)
+                    && gun.equals(stack.getTag().getUUID(RefundService.GUN_ID))) return gun;
+        }
+        return null;
+    }
+
     private static boolean ready(PortalEntity portal,ServerPlayer player){
         var tag=PortalHooks.data(portal);
         return !portal.isRemoved()&&portal.ownerId().equals(player.getUUID())
             &&tag.getBoolean(TRAP)&&tag.getBoolean(PAID)&&!tag.getBoolean(INVALID);
-    }
-    private static Close attack(PortalEntity portal){
-        Close close=CLOSING.get();
-        // A synchronous callback from the first selected pair cannot disarm an already captured pair.
-        return close!=null&&portal.pairId().equals(close.pair())&&close.endpoints().contains(portal.getUUID())?close:null;
-    }
-    /** Gates all final severance candidates, including the native per-target predicate. */
-    public static PortalClosingDamageMode closingMode(PortalEntity portal,PortalClosingDamageMode original){
-        if(!trap(portal))return original;
-        return attack(portal)!=null?PortalClosingDamageMode.MAX:PortalClosingDamageMode.OFF;
-    }
-    public static boolean canSever(PortalEntity portal,LivingEntity target){
-        Close close=attack(portal);
-        return close!=null&&portal.level() instanceof ServerLevel level
-            &&WeaponDamage.canHit(level,close.player().getUUID(),target,close.phase())
-            &&!ServerRuntime.get(level.getServer()).allowedEntity(close.player().getUUID(),target);
-    }
-    /** Native geometry selected this candidate; common WeaponDamage owns permissions and damage policy. */
-    public static boolean hurt(PortalEntity portal,LivingEntity target,DamageSource source){
-        Close close=attack(portal);
-        // A synchronous death/cleanup callback can close the partner before this active call returns.
-        // Its null/different native closer must not borrow the outstanding weapon attack scope.
-        if(close==null||source.getEntity()!=close.player()||!canSever(portal,target)||!close.attempted().add(target.getUUID()))return false;
-        return WeaponDamage.portalHit((ServerLevel)portal.level(),close.player().getUUID(),target,
-            close.phase(),close.options(),source);
     }
     public static void modulesChanged(ServerPlayer owner,ItemStack gun){
         if(mode(gun)||!gun.hasTag()||!gun.getTag().hasUUID(RefundService.GUN_ID))return;

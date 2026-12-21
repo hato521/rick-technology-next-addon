@@ -31,12 +31,14 @@ public final class ResearchScreen extends Screen {
     private int x,y,w,selection=-1;
     private boolean sources,pending,closed,closingClick;
     private Button closeButton;
+    private ManifestScreen.Sheet manifest;
     private int elapsed;
     private ResearchScreen(View data){super(tr("title"));view=data;}
     private boolean layered(){return view.from()==From.UPGRADE;}
     private boolean download(){return view.from()==From.LAB&&!view.study().has(Study.LAB);}
     private boolean reading(){return view.status()==Status.READING;}
     private boolean paid(int row){return view.study().choice(row)>0&&!view.study().free(row);}
+    ManifestScreen.Sheet manifest(){return manifest;}
 
     static Button icon(int x,int y,UpgradeMenu menu){
         Button button=new PanelIconButton(x,y,16,16,Component.empty(),b->{
@@ -131,12 +133,18 @@ public final class ResearchScreen extends Screen {
         }
         return super.mouseReleased(mx,my,button)||layered();
     }
-    @Override public boolean mouseScrolled(double mx,double my,double delta){return layered()||super.mouseScrolled(mx,my,delta);}
+    @Override public boolean mouseScrolled(double mx,double my,double delta){
+        if(manifest!=null){manifest.scroll(mx,my,delta);return true;}
+        return layered()||super.mouseScrolled(mx,my,delta);
+    }
+    @Override public boolean keyPressed(int key,int scan,int modifiers){
+        return manifest!=null&&manifest.key(key)||super.keyPressed(key,scan,modifiers);
+    }
     @Override public void onClose(){
-        if(selection>=0||sources){back();return;}
+        if(selection>=0||sources||manifest!=null){back();return;}
         dismiss(true);
     }
-    private void back(){selection=-1;sources=false;rebuildWidgets();}
+    private void back(){selection=-1;sources=false;manifest=null;rebuildWidgets();}
     private void send(Action action,int index,int value){
         if(pending||closed)return;
         pending=true;AddonNetwork.send(new Request(view.session(),view.revision(),action,index,value));
@@ -147,6 +155,12 @@ public final class ResearchScreen extends Screen {
         return addRenderableWidget(new PanelIconButton(x+dx,y+dy,width,19,title,press){});
     }
     @Override protected void init(){
+        // Keep the actual study session visible to expiry, menu and close checks, including
+        // when this screen is itself a Forge layer over the six-slot upgrade menu.
+        if(manifest!=null){
+            closeButton=manifest.layout(width,height,this::addRenderableWidget,this::back,true);
+            return;
+        }
         w=Math.min(372,width-10);x=(width-w)/2;y=(height-H)/2;
         closeButton=control(w-28,7,19,Component.literal("×"),()->dismiss(true));
         if(download()){
@@ -171,6 +185,9 @@ public final class ResearchScreen extends Screen {
         for(int i=0;i<6;i++)addRenderableWidget(new Option(i));
         int third=(w-32)/3;
         control(10,177,third,tr("how"),()->{sources=true;rebuildWidgets();});
+        control(16+third,177,third,ManifestScreen.caption(),()->{
+            if(!pending){manifest=new ManifestScreen.Sheet();rebuildWidgets();}
+        }).setTooltip(Tooltip.create(ManifestScreen.hint()));
         var auto=control(22+third*2,177,w-32-third*2,tr(state.choice(1)==1?
                 state.automatic()?"auto.on":"auto.off":"auto.locked"),()->send(Action.TOGGLE,0,0));
         auto.active=state.choice(1)==1;
@@ -265,6 +282,44 @@ public final class ResearchScreen extends Screen {
     private static String duration(int ticks){
         return java.math.BigDecimal.valueOf(ticks*5L,2).stripTrailingZeros().toPlainString();
     }
+    // 仅在研究点来源页读取本人当趟快照。已获得的研究点即使花掉或洗点也不会重新显示任务。
+    private void survey(GuiGraphics g,int by,boolean done){
+        if(done){
+            label(g,tr("survey.done"),x+72,y+by+3,w-87,TEXT);
+            return;
+        }
+        var trip=UniverseHud.current();
+        var traits=trip==null?null:trip.traits();
+        int visits=traits!=null&&traits.contains("SurveyVisits",net.minecraft.nbt.Tag.TAG_BYTE)
+                ? traits.getByte("SurveyVisits") : -1;
+        label(g,tr(visits==7?"survey.pending":"todo"),x+22,y+by+3,45,visits==7?GOLD:MUTED);
+        if(visits<0||visits>7){
+            paragraph(g,tr("source.2"),72,by+3,w-87,TEXT);
+            return;
+        }
+        label(g,Component.literal(Integer.bitCount(visits)+" / 3"),x+22,y+by+16,45,AQUA);
+        if(visits==7){
+            // 可能已在别的宇宙集齐，不把本趟成果误标为当前宇宙的三次到访。
+            label(g,tr("survey.ready"),x+72,y+by+3,w-87,AQUA);
+            label(g,tr("survey.submit"),x+72,y+by+16,w-87,TEXT);
+            return;
+        }
+        label(g,tr("survey.trip",traits.getString("ScreenAddress")),x+72,y+by+3,w-87,TEXT);
+        int step=(w-87)/3;
+        for(int i=0;i<3;i++){
+            int left=x+72+i*step,top=y+by+16;
+            boolean reached=(visits&(1<<i))!=0;
+            int color=reached?AQUA:MUTED;
+            g.fill(left,top,left+8,top+8,color);
+            g.fill(left+1,top+1,left+7,top+7,0xff1a2934);
+            if(reached){
+                for(int n=0;n<3;n++)g.fill(left+1+n,top+3+n,left+2+n,top+4+n,AQUA);
+                for(int n=1;n<4;n++)g.fill(left+3+n,top+5-n,left+4+n,top+6-n,AQUA);
+            }
+            label(g,tr("survey."+i),left+12,top,step-15,color);
+        }
+    }
+
     private void head(GuiGraphics g){
         if(!GlassControls.standalone(g,x,y,w,H,0xff61c9bb)){
             g.fill(0,0,width,height,0xb0081016);
@@ -277,6 +332,11 @@ public final class ResearchScreen extends Screen {
         g.fill(x+11,y+29,x+w-11,y+30,0x88589d9e);
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
+        if(manifest!=null){
+            manifest.render(g,mouseX,mouseY);
+            super.render(g,mouseX,mouseY,partial);
+            return;
+        }
         head(g);
         if(download()){
             glyph(g,x+20,y+50,6,AQUA);
@@ -295,8 +355,9 @@ public final class ResearchScreen extends Screen {
                 int color=done?AQUA:PanelTheme.ACCENT;
                 if(ConsoleAppearance.glass())GlassControls.surface(g,x+13,y+by,3,29,1.5f,color,color,color);
                 else g.fill(x+13,y+by,x+16,y+by+29,color);
-                label(g,tr(done?"done":"todo"),x+22,y+by+3,45,done?AQUA:MUTED);
-                paragraph(g,tr("source."+i),72,by+3,w-87,TEXT);
+                if(i!=2||done)label(g,tr(done?"done":"todo"),x+22,y+by+3,45,done?AQUA:MUTED);
+                if(i==2)survey(g,by,done);
+                else paragraph(g,tr("source."+i),72,by+3,w-87,TEXT);
             }
             paragraph(g,tr("source.tip"),14,161,w-28,GOLD);
         }else if(selection>=0){
